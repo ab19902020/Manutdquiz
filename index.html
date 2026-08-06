@@ -16,44 +16,214 @@
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 
     <style>
-        body { margin: 0; padding: 0; background-color: #000; overflow-x: hidden; color: white; }
-        /* Prevent text selection on buttons */
-        button { user-select: none; }
+        /* ============================================================
+           THEME TOKENS — every colour in the app comes from these,
+           so a theme swap is one data-attribute on <body>.
+           ============================================================ */
+        :root {
+            --accent: #dc2626; --accent-2: #7f1d1d; --accent-edge: #450a0a; --accent-ink: #ffffff;
+            --spot: #dc2626; --glow: rgba(220, 38, 38, .45);
+            --gold: #facc15; --gold-2: #a16207; --gold-ink: #3b2f04;
+            --bg-a: #1c0606; --bg-b: #000000;
+            --card: rgba(0, 0, 0, .6); --card-2: rgba(0, 0, 0, .4);
+            --line: rgba(153, 27, 27, .45);
+            --text: #ffffff; --muted: #9ca3af;
+        }
+        body[data-theme="away"] {
+            --accent: #e5e7eb; --accent-2: #9ca3af; --accent-edge: #6b7280; --accent-ink: #0b0f19;
+            --spot: #94a3b8; --glow: rgba(226, 232, 240, .35);
+            --gold: #facc15; --gold-2: #a16207;
+            --bg-a: #10151f; --bg-b: #000000;
+            --line: rgba(148, 163, 184, .35);
+        }
+        body[data-theme="third"] {
+            --accent: #2563eb; --accent-2: #1e3a8a; --accent-edge: #172554; --accent-ink: #ffffff;
+            --spot: #3b82f6; --glow: rgba(59, 130, 246, .4);
+            --gold: #38bdf8; --gold-2: #0369a1; --gold-ink: #06283d;
+            --bg-a: #05102b; --bg-b: #000000;
+            --line: rgba(59, 130, 246, .32);
+        }
+        body[data-theme="treble"] {
+            --accent: #eab308; --accent-2: #a16207; --accent-edge: #713f12; --accent-ink: #1f1400;
+            --spot: #eab308; --glow: rgba(234, 179, 8, .4);
+            --gold: #fde68a; --gold-2: #b45309; --gold-ink: #2b1c00;
+            --bg-a: #1d1503; --bg-b: #000000;
+            --line: rgba(234, 179, 8, .3);
+        }
+        body[data-theme="protest"] {
+            --accent: #15803d; --accent-2: #14532d; --accent-edge: #052e16; --accent-ink: #ffffff;
+            --spot: #16a34a; --glow: rgba(22, 163, 74, .4);
+            --gold: #facc15; --gold-2: #a16207;
+            --bg-a: #04170c; --bg-b: #000000;
+            --line: rgba(22, 163, 74, .3);
+        }
+        body[data-theme="night"] {
+            --accent: #4b5563; --accent-2: #1f2937; --accent-edge: #111827; --accent-ink: #ffffff;
+            --spot: #475569; --glow: rgba(148, 163, 184, .25);
+            --gold: #e5e7eb; --gold-2: #6b7280; --gold-ink: #111827;
+            --bg-a: #0b0b0d; --bg-b: #000000;
+            --line: rgba(255, 255, 255, .14);
+        }
+
+        /* ============================================================
+           APP SHELL — the page itself never scrolls. Each screen owns
+           exactly one viewport and scrolls its own middle if it must.
+           ============================================================ */
+        html, body { height: 100%; }
+        body {
+            margin: 0; padding: 0; background: var(--bg-b); color: var(--text);
+            overflow: hidden; overscroll-behavior: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        #root { height: 100%; }
+        button { user-select: none; -webkit-user-select: none; }
+
+        .screen {
+            position: relative; z-index: 10;
+            height: 100vh; height: 100svh;
+            width: 100%; max-width: 900px; margin: 0 auto;
+            display: flex; flex-direction: column;
+            padding: calc(env(safe-area-inset-top, 0px) + 12px) 14px calc(env(safe-area-inset-bottom, 0px) + 14px);
+        }
+        .screen-pad-top { padding-top: calc(env(safe-area-inset-top, 0px) + 56px); }
+        .scroll-y { overflow-y: auto; min-height: 0; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+        .scroll-y::-webkit-scrollbar { width: 6px; }
+        .scroll-y::-webkit-scrollbar-thumb { background: var(--line); border-radius: 99px; }
+        .no-shrink { flex: 0 0 auto; }
+
+        /* --- Background --- */
+        .app-bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: var(--bg-b); }
+        .app-bg .wash { position: absolute; inset: 0; background: radial-gradient(120% 75% at 50% -15%, var(--bg-a) 0%, var(--bg-b) 65%); }
+        .app-bg .blob { position: absolute; border-radius: 9999px; background: var(--spot); filter: blur(110px); mix-blend-mode: screen; opacity: .35; }
+        .app-bg .dots { position: absolute; inset: 0; background-image: radial-gradient(circle at center, rgba(255,255,255,.05) 0, transparent 1px); background-size: 24px 24px; }
+
+        /* --- Surfaces --- */
+        .card { background: var(--card); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--line); border-radius: 20px; }
+        .card-flat { background: var(--card-2); border: 1px solid var(--line); border-radius: 16px; }
+        .accent-text { color: var(--gold); }
+        .muted-text { color: var(--muted); }
+
+        /* --- Buttons --- */
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+            font-weight: 800; text-transform: uppercase; letter-spacing: .07em;
+            border-radius: 14px; border-bottom: 4px solid transparent;
+            padding: clamp(10px, 1.7vh, 15px) 20px;
+            transition: transform .12s ease, filter .12s ease, box-shadow .2s ease;
+            cursor: pointer;
+        }
+        .btn:active { transform: translateY(3px); border-bottom-width: 1px; }
+        .btn:disabled { opacity: .45; cursor: default; }
+        .btn-accent { background: linear-gradient(180deg, var(--accent), var(--accent-2)); color: var(--accent-ink); border-bottom-color: var(--accent-edge); box-shadow: 0 6px 24px var(--glow); }
+        .btn-gold { background: linear-gradient(180deg, var(--gold), var(--gold-2)); color: var(--gold-ink, #3b2f04); border-bottom-color: var(--gold-2); }
+        .btn-ghost { background: rgba(0,0,0,.5); color: var(--text); border: 1px solid var(--line); border-bottom: 4px solid var(--line); }
+        .btn-lg { font-size: clamp(1rem, 2.1vh, 1.35rem); }
+        .btn-sm { font-size: .78rem; padding: 8px 14px; border-bottom-width: 3px; }
+
+        .chip {
+            padding: 7px 14px; border-radius: 999px; font-weight: 700; font-size: .82rem;
+            border: 1px solid var(--line); background: rgba(0,0,0,.45); color: #d1d5db;
+            transition: all .15s ease; white-space: nowrap;
+        }
+        .chip:hover { color: #fff; border-color: var(--accent); }
+        .chip.active { background: linear-gradient(180deg, var(--accent), var(--accent-2)); color: var(--accent-ink); border-color: var(--accent-edge); box-shadow: 0 0 12px var(--glow); }
+
+        /* ============================================================
+           QUIZ LAYOUT — question + every answer share one viewport.
+           Nothing here is allowed to push the page taller.
+           ============================================================ */
+        .quiz { gap: clamp(6px, 1.2vh, 12px); }
+        .quiz-head { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+        .timer-track { flex: 0 0 auto; height: 6px; border-radius: 99px; background: rgba(255,255,255,.1); overflow: hidden; }
+        .timer-fill { height: 100%; border-radius: 99px; transition: width 1s linear; }
+
+        .q-card { flex: 0 1 auto; min-height: 0; max-height: 36%; overflow-y: auto; padding: clamp(12px, 2.2vh, 22px) clamp(14px, 3vw, 26px); }
+        .q-text { font-size: clamp(.95rem, 1.9vh + .45rem, 1.55rem); line-height: 1.28; font-weight: 700; }
+        .q-claim { font-size: clamp(1.05rem, 2.4vh + .4rem, 1.9rem); font-weight: 900; color: var(--gold); letter-spacing: .01em; }
+
+        .opts { flex: 1 1 auto; min-height: 0; display: grid; gap: clamp(6px, 1.2vh, 12px); grid-template-rows: repeat(4, minmax(0, 1fr)); }
+        .opts.opts-2 { grid-template-rows: repeat(2, minmax(0, 1fr)); }
+        .opt {
+            display: flex; align-items: center; gap: 10px; text-align: left; overflow: hidden;
+            padding: clamp(6px, 1.1vh, 14px) clamp(12px, 2.4vw, 18px);
+            border-radius: 14px; border-bottom: 4px solid; font-weight: 700;
+            font-size: clamp(.82rem, 1.35vh + .35rem, 1.1rem); line-height: 1.2;
+            transition: transform .12s ease, background .15s ease, opacity .2s ease;
+            background: linear-gradient(180deg, #1f2937, #111827); border-color: #030712; color: #e5e7eb;
+        }
+        .opt:active:not(:disabled) { transform: translateY(3px); }
+        .opt-key { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 8px; background: rgba(0,0,0,.4); display: none; align-items: center; justify-content: center; font-size: .75rem; color: var(--muted); }
+        .opt-label { flex: 1 1 auto; min-width: 0; }
+        .opt-pct { flex: 0 0 auto; font-size: .7rem; font-weight: 800; color: var(--gold); background: rgba(0,0,0,.45); border-radius: 99px; padding: 2px 8px; }
+        .opt-right { background: linear-gradient(180deg, #16a34a, #14532d); border-color: #052e16; color: #fff; box-shadow: 0 0 22px rgba(22,163,74,.55); }
+        .opt-wrong { background: linear-gradient(180deg, #dc2626, #7f1d1d); border-color: #450a0a; color: #fff; }
+        .opt-dim { background: #0b0f16; border-color: #030712; color: #6b7280; opacity: .5; }
+        .opt-hidden { background: #0b0f16; border-color: #030712; color: #4b5563; opacity: .25; text-decoration: line-through; }
+        .opt-tf { justify-content: center; font-size: clamp(1.1rem, 2.6vh, 1.8rem); font-weight: 900; letter-spacing: .12em; }
+
+        .claim-card { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: clamp(8px, 1.6vh, 16px) 14px; text-align: center; overflow-y: auto; }
+        .quiz.tf .q-card { max-height: 30%; }
+        .quiz.tf .opts { flex: 0 0 auto; height: clamp(96px, 24%, 190px); }
+        .quiz.tf.answered .opts { height: clamp(80px, 19%, 150px); }
+
+        .feedback { flex: 0 0 auto; max-height: 42%; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+        .feedback-body { min-height: 0; overflow-y: auto; }
+        /* Once answered, the question and options give room back to the verdict */
+        .quiz.answered .q-card { max-height: 30%; }
+        .quiz.answered .opt { padding-top: 5px; padding-bottom: 5px; font-size: clamp(.75rem, 1.1vh + .3rem, 1rem); }
+
+        @media (min-width: 700px) and (min-height: 480px) {
+            .opts { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(2, minmax(0, 1fr)); }
+            .opts.opts-2 { grid-template-rows: minmax(0, 1fr); }
+            .opt-key { display: flex; }
+        }
+        /* Phones in landscape: squeeze the chrome, keep four answers visible */
+        @media (max-height: 460px) {
+            .q-card { max-height: 32%; }
+            .quiz.answered .q-card { max-height: 36%; }
+            .quiz-head { font-size: .8rem; }
+        }
+
+        /* --- Penalty shootout board --- */
+        .pen-row { display: flex; gap: 5px; align-items: center; }
+        .pen-dot { width: 15px; height: 15px; border-radius: 99px; border: 1.5px solid var(--line); background: rgba(0,0,0,.4); }
+        .pen-dot.goal { background: #22c55e; border-color: #16a34a; box-shadow: 0 0 8px rgba(34,197,94,.7); }
+        .pen-dot.miss { background: #ef4444; border-color: #b91c1c; }
+
+        /* --- Toast --- */
+        .toast {
+            position: fixed; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 58px); transform: translateX(-50%);
+            z-index: 60; display: flex; align-items: center; gap: 12px;
+            background: rgba(0,0,0,.88); border: 1px solid var(--gold); border-radius: 16px;
+            padding: 7px 14px; box-shadow: 0 10px 40px rgba(0,0,0,.6); max-width: min(92vw, 420px);
+            animation: toastIn .35s ease-out both;
+        }
+        @keyframes toastIn { from { opacity: 0; transform: translate(-50%, -24px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
         /* --- Animations --- */
-        @keyframes fadeSlideIn {
-            from { opacity: 0; transform: translateY(18px); }
-            to   { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes popIn {
-            0%   { opacity: 0; transform: scale(0.6); }
-            70%  { transform: scale(1.08); }
-            100% { opacity: 1; transform: scale(1); }
-        }
-        @keyframes shakeX {
-            0%, 100% { transform: translateX(0); }
-            20% { transform: translateX(-8px); }
-            40% { transform: translateX(8px); }
-            60% { transform: translateX(-5px); }
-            80% { transform: translateX(5px); }
-        }
-        @keyframes scoreFloat {
-            0%   { opacity: 0; transform: translateY(8px) scale(0.8); }
-            25%  { opacity: 1; transform: translateY(0) scale(1.15); }
-            100% { opacity: 0; transform: translateY(-22px) scale(1); }
-        }
-        @keyframes confettiFall {
-            0%   { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
-            100% { transform: translateY(110vh) rotate(720deg); opacity: 0.7; }
-        }
+        @keyframes fadeSlideIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes popIn { 0% { opacity: 0; transform: scale(.7); } 70% { transform: scale(1.06); } 100% { opacity: 1; transform: scale(1); } }
+        @keyframes shakeX { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-7px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-4px); } 80% { transform: translateX(4px); } }
+        @keyframes scoreFloat { 0% { opacity: 0; transform: translateY(8px) scale(.8); } 25% { opacity: 1; transform: translateY(0) scale(1.15); } 100% { opacity: 0; transform: translateY(-22px) scale(1); } }
+        @keyframes confettiFall { 0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; } 100% { transform: translateY(110vh) rotate(720deg); opacity: .7; } }
         @keyframes ringDraw { from { stroke-dashoffset: 264; } }
-        .q-anim { animation: fadeSlideIn 0.35s ease-out both; }
-        .opt-anim { animation: fadeSlideIn 0.3s ease-out both; }
-        .pop-anim { animation: popIn 0.3s ease-out both; }
-        .shake-anim { animation: shakeX 0.4s ease-in-out; }
+        @keyframes blobDrift { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(18px, 22px) scale(1.12); } }
+        .q-anim { animation: fadeSlideIn .3s ease-out both; }
+        .opt-anim { animation: fadeSlideIn .25s ease-out both; }
+        .pop-anim { animation: popIn .28s ease-out both; }
+        .shake-anim { animation: shakeX .4s ease-in-out; }
         .score-float { animation: scoreFloat 1.1s ease-out forwards; }
         .confetti-piece { position: fixed; top: -10vh; width: 10px; height: 16px; z-index: 5; pointer-events: none; animation: confettiFall linear forwards; }
         .ring-anim { animation: ringDraw 1.2s ease-out both; }
+        .drift { animation: blobDrift 9s ease-in-out infinite; }
+
+        @media (prefers-reduced-motion: reduce) {
+            .q-anim, .opt-anim, .pop-anim, .shake-anim, .drift, .ring-anim { animation: none !important; }
+        }
+        body.no-motion .q-anim, body.no-motion .opt-anim, body.no-motion .pop-anim,
+        body.no-motion .shake-anim, body.no-motion .drift, body.no-motion .ring-anim,
+        body.no-motion .confetti-piece { animation: none !important; }
+        body.no-motion .confetti-piece { display: none; }
     </style>
 </head>
 <body>
@@ -648,46 +818,203 @@ const PACK_CULTURE_FUN = [
   { question: "Which United great was the first footballer ever to be knighted while still playing... a trick question — none were! Who WAS the first United player knighted?", options: ["Bobby Charlton", "Matt Busby", "Alex Ferguson", "Ryan Giggs"], correct: 0, cat: "Legends & Matches", diff: "Medium", explain: "Sir Bobby Charlton was knighted in 1994, long after retiring; Busby and Ferguson were knighted as managers." },
 ];
 
-const QUESTION_BANK = [...REAL_QUESTIONS, ...PACK_MODERN, ...PACK_FERGIE, ...PACK_LEGENDS, ...PACK_HISTORY, ...PACK_TRANSFERS, ...PACK_RECORDS_MGRS, ...PACK_ACADEMY_RIVALS, ...PACK_CULTURE_FUN];
-const CATEGORIES = ["All", ...Array.from(new Set(QUESTION_BANK.map(q => q.cat)))];
+
+// ===== EXPANSION: ODD ONE OUT, QUOTES, KITS & PURE FUN =====
+const PACK_FUN_II = [
+  // ----- ODD ONE OUT -----
+  { question: "Odd one out: which of these has NEVER managed Manchester United?", options: ["David Moyes", "Rafael Benitez", "Louis van Gaal", "Jose Mourinho"], correct: 1, cat: "Odd One Out", diff: "Easy", explain: "Rafael Benitez managed Liverpool, Chelsea, Newcastle and Everton — but never United." },
+  { question: "Odd one out: which of these players never wore the United number 7 shirt?", options: ["Eric Cantona", "Wayne Rooney", "David Beckham", "Memphis Depay"], correct: 1, cat: "Odd One Out", diff: "Medium", explain: "Rooney wore 8 and then 10 at Old Trafford - Cantona, Beckham and Memphis all carried the famous number 7." },
+  { question: "Odd one out: which of these clubs has Manchester United NEVER beaten in a European final?", options: ["Benfica", "Bayern Munich", "Barcelona", "Chelsea"], correct: 2, cat: "Odd One Out", diff: "Medium", explain: "United beat Benfica (1968), Bayern (1999) and Chelsea (2008) in European finals, but lost both Champions League finals against Barcelona (2009 and 2011)." },
+  { question: "Odd one out: which of these was NOT part of the famous 'Class of 92'?", options: ["Nicky Butt", "Phil Neville", "Wes Brown", "Paul Scholes"], correct: 2, cat: "Odd One Out", diff: "Medium", explain: "Wes Brown came through slightly later, debuting in 1998; the Class of 92 core was Beckham, Giggs, Scholes, Butt and the Neville brothers." },
+  { question: "Odd one out: which trophy has Manchester United NEVER won?", options: ["FIFA Club World Cup", "UEFA Super Cup", "Copa Libertadores", "UEFA Cup Winners' Cup"], correct: 2, cat: "Odd One Out", diff: "Medium", explain: "The Copa Libertadores is South America's club competition — United have won the Club World Cup (2008), Super Cup (1991) and Cup Winners' Cup (1991)." },
+  { question: "Odd one out: which of these goalkeepers never played a competitive game for United?", options: ["Massimo Taibi", "Tim Howard", "Ben Foster", "Joe Hart"], correct: 3, cat: "Odd One Out", diff: "Medium", explain: "Joe Hart played for Manchester City, not United — Taibi, Howard and Foster all kept goal at Old Trafford." },
+  { question: "Odd one out: which of these strikers never scored a Premier League goal for United?", options: ["Odion Ighalo", "Radamel Falcao", "Zlatan Ibrahimovic", "Bastian Schweinsteiger"], correct: 3, cat: "Odd One Out", diff: "Hard", explain: "Schweinsteiger was a midfielder and scored just once for United — in the FA Cup — while the other three all scored in the league." },
+  { question: "Odd one out: which of these did NOT captain Manchester United?", options: ["Nemanja Vidic", "Michael Carrick", "Antonio Valencia", "Ji-Sung Park"], correct: 3, cat: "Odd One Out", diff: "Hard", explain: "Ji-Sung Park was a hugely respected servant but never the club captain; Vidic, Carrick and Valencia all wore the armband." },
+  { question: "Odd one out: which of these grounds has never hosted a Manchester United home game?", options: ["Bank Street", "Maine Road", "Anfield", "North Road"], correct: 2, cat: "Odd One Out", diff: "Hard", explain: "United played at North Road and Bank Street early on, and shared Maine Road after Old Trafford was bombed in the war — but never called Anfield home." },
+  { question: "Odd one out: which of these players did NOT arrive at United from Everton?", options: ["Wayne Rooney", "Phil Neville", "Marouane Fellaini", "Louis Saha"], correct: 1, cat: "Odd One Out", diff: "Medium", explain: "Phil Neville went the other way, leaving United for Everton in 2005; Rooney, Fellaini and Saha all joined from Goodison Park." },
+  { question: "Odd one out: which of these United greats never won the Ballon d'Or?", options: ["Denis Law", "Bobby Charlton", "George Best", "Ryan Giggs"], correct: 3, cat: "Odd One Out", diff: "Medium", explain: "Law (1964), Charlton (1966) and Best (1968) all won the Ballon d'Or as United players; Giggs, for all his medals, never did." },
+
+  // ----- QUOTES & CHANTS -----
+  { question: "Who famously exclaimed 'Football, bloody hell!' straight after the 1999 Champions League final?", options: ["Sir Alex Ferguson", "Sir Bobby Charlton", "Martin Tyler", "Peter Schmeichel"], correct: 0, cat: "Quotes & Chants", diff: "Easy", explain: "Ferguson's stunned reaction to the two stoppage-time goals in Barcelona became one of football's most quoted lines." },
+  { question: "Sir Alex Ferguson said his greatest challenge was knocking which club 'off their perch'?", options: ["Arsenal", "Leeds United", "Liverpool", "Manchester City"], correct: 2, cat: "Quotes & Chants", diff: "Easy", explain: "Liverpool dominated English football before Ferguson arrived, and toppling them was his stated mission." },
+  { question: "Which United captain coined the phrase 'the prawn sandwich brigade' about quiet corporate crowds?", options: ["Bryan Robson", "Roy Keane", "Gary Neville", "Steve Bruce"], correct: 1, cat: "Quotes & Chants", diff: "Medium", explain: "Keane's 2000 rant about fans who 'can't even spell football' and their prawn sandwiches entered football folklore." },
+  { question: "The terrace favourite 'Take Me Home, United Road' borrows the tune of which song?", options: ["Sloop John B", "Country Roads", "Hey Jude", "Yellow Submarine"], correct: 1, cat: "Quotes & Chants", diff: "Easy", explain: "John Denver's 'Take Me Home, Country Roads' provides the melody for one of Old Trafford's loudest singalongs." },
+  { question: "What nickname is given to United's habit of scoring dramatic goals deep into stoppage time?", options: ["Extra Time", "Fergie Time", "Devil Time", "Red Time"], correct: 1, cat: "Quotes & Chants", diff: "Easy", explain: "'Fergie Time' became shorthand for the late, late winners that defined the Ferguson era." },
+  { question: "Which phrase did Sir Alex Ferguson use to describe the nervous closing weeks of a title race?", options: ["Squeaky bum time", "The business end", "Crunch time", "The final furlong"], correct: 0, cat: "Quotes & Chants", diff: "Easy", explain: "Ferguson's 'squeaky bum time' has since made it into the dictionary." },
+  { question: "Which manager's Old Trafford spell is remembered for the phrase 'the philosophy'?", options: ["David Moyes", "Louis van Gaal", "Jose Mourinho", "Ralf Rangnick"], correct: 1, cat: "Quotes & Chants", diff: "Medium", explain: "Van Gaal talked constantly about 'the philosophy' and his process-driven style of play." },
+  { question: "Which United song famously topped the UK charts before an FA Cup final in 1983?", options: ["Glory Glory Man United", "Come On You Reds", "United We Stand", "We're On The Ball"], correct: 0, cat: "Quotes & Chants", diff: "Medium", explain: "'Glory Glory Man United' was released for the 1983 FA Cup final and is still belted out today." },
+
+  // ----- KITS & NUMBERS -----
+  { question: "Which squad number did Cristiano Ronaldo originally ask for when he joined United in 2003?", options: ["17", "28", "9", "11"], correct: 1, cat: "Kits & Numbers", diff: "Hard", explain: "Ronaldo wanted the 28 he wore at Sporting, but Ferguson handed him the number 7 and told him to live up to it." },
+  { question: "Which player handed over the number 7 shirt for Cristiano Ronaldo's 2021 homecoming?", options: ["Alexis Sanchez", "Edinson Cavani", "Mason Greenwood", "Aaron Wan-Bissaka"], correct: 1, cat: "Kits & Numbers", diff: "Medium", explain: "Cavani gave up the 7 and switched to 21, the number he wears for Uruguay." },
+  { question: "Which squad number did Paul Scholes wear for most of his United career?", options: ["8", "16", "18", "22"], correct: 2, cat: "Kits & Numbers", diff: "Medium", explain: "Scholes made the number 18 shirt his own for well over a decade." },
+  { question: "Which number did Roy Keane wear throughout his time as United captain?", options: ["4", "6", "16", "8"], correct: 2, cat: "Kits & Numbers", diff: "Medium", explain: "Keane's number 16 is one of the most iconic in the club's Premier League history." },
+  { question: "Which kit manufacturer took over from Nike as United's supplier in 2015?", options: ["Puma", "adidas", "Umbro", "Under Armour"], correct: 1, cat: "Kits & Numbers", diff: "Easy", explain: "adidas returned to United in 2015 in a record-breaking deal, having also made the kits in the 1980s." },
+  { question: "Which number did Paul Pogba wear after his club-record return in 2016?", options: ["6", "10", "8", "15"], correct: 0, cat: "Kits & Numbers", diff: "Medium", explain: "Pogba wore the number 6 for most of his second spell at Old Trafford." },
+  { question: "Which shirt number did Wayne Rooney wear before switching to the number 10?", options: ["9", "8", "11", "18"], correct: 1, cat: "Kits & Numbers", diff: "Medium", explain: "Rooney arrived in 2004 wearing 8, then took the 10 shirt in 2007 after Van Nistelrooy left." },
+  { question: "Which colour is Manchester United's traditional away shirt?", options: ["Blue", "Black", "White", "Green"], correct: 2, cat: "Kits & Numbers", diff: "Easy", explain: "White has been United's classic change strip for generations, most famously in the 1968 European Cup final." },
+  { question: "Which number does Bruno Fernandes wear at Old Trafford?", options: ["18", "10", "8", "6"], correct: 2, cat: "Kits & Numbers", diff: "Easy", explain: "Bruno took the number 8 and turned it into the shirt of United's midfield talisman." },
+  { question: "Which colour change kit did United famously wear in the 1968 European Cup final?", options: ["White", "Blue", "Black", "Green"], correct: 1, cat: "Kits & Numbers", diff: "Medium", explain: "With Benfica in white, United wore their all-blue change strip for the 4-1 win at Wembley." },
+  { question: "Which company's logo appeared on United's shirts during the 1999 Treble season?", options: ["Vodafone", "Sharp", "AIG", "AON"], correct: 1, cat: "Kits & Numbers", diff: "Medium", explain: "Sharp sponsored United from 1982 to 2000, covering the entire Treble campaign." },
+
+  // ----- PURE FUN -----
+  { question: "Which United goalkeeper famously scored a headed equaliser in a 1995 European tie against Rotor Volgograd?", options: ["Peter Schmeichel", "Mark Bosnich", "Raimond van der Gouw", "Fabien Barthez"], correct: 0, cat: "Silly & Fun", diff: "Hard", explain: "Schmeichel charged upfield and headed United level — though they still went out on away goals." },
+  { question: "Which United team-mate made a ritual of kissing Fabien Barthez's bald head before kick-off?", options: ["Laurent Blanc", "Mikael Silvestre", "Juan Sebastian Veron", "David May"], correct: 0, cat: "Silly & Fun", diff: "Medium", explain: "Laurent Blanc's good-luck kiss on Barthez's head became one of football's most charming superstitions." },
+  { question: "Which United defender went in goal at White Hart Lane in 2007 after the keeper was injured?", options: ["Rio Ferdinand", "John O'Shea", "Wes Brown", "Gary Neville"], correct: 1, cat: "Silly & Fun", diff: "Hard", explain: "John O'Shea pulled on the gloves late on against Tottenham and kept everything out." },
+  { question: "Which former United assistant manager later became known as the 'Wally with the Brolly'?", options: ["Carlos Queiroz", "Steve McClaren", "Mike Phelan", "Brian Kidd"], correct: 1, cat: "Silly & Fun", diff: "Medium", explain: "McClaren, Ferguson's assistant during the Treble era, earned the nickname sheltering under an umbrella as England manager." },
+  { question: "Which United winger celebrated goals with a trademark front somersault?", options: ["Nani", "Antonio Valencia", "Ashley Young", "Anderson"], correct: 0, cat: "Silly & Fun", diff: "Easy", explain: "Nani's acrobatic somersault celebration was a regular sight at Old Trafford." },
+  { question: "What is the popular nickname for Sir Alex Ferguson's ferocious dressing-room dressing-downs?", options: ["The Furnace", "The Hairdryer", "The Kettle", "The Boot Room"], correct: 1, cat: "Silly & Fun", diff: "Easy", explain: "Standing inches away and roaring, Ferguson's 'hairdryer treatment' left players' hair blowing back." },
+  { question: "Which United striker was famously photographed struggling to pull his shirt back on after a goal celebration?", options: ["Diego Forlan", "Louis Saha", "Dimitar Berbatov", "Federico Macheda"], correct: 0, cat: "Silly & Fun", diff: "Medium", explain: "Forlan whipped his shirt off after scoring and then couldn't get it back on before play restarted." },
+  { question: "Which manager threw himself to the ground on the touchline to protest about diving?", options: ["Jose Mourinho", "Louis van Gaal", "David Moyes", "Ole Gunnar Solskjaer"], correct: 1, cat: "Silly & Fun", diff: "Medium", explain: "Van Gaal's dramatic dive in front of the fourth official against Arsenal in 2016 became an instant classic." },
+  { question: "Which United midfielder was nicknamed 'The Guv'nor'?", options: ["Bryan Robson", "Paul Ince", "Roy Keane", "Nicky Butt"], correct: 1, cat: "Silly & Fun", diff: "Medium", explain: "Paul Ince gave himself the title, and it stuck for the rest of his career." },
+  { question: "What does Javier Hernandez's nickname 'Chicharito' translate to in English?", options: ["Little Bean", "Little Pea", "Little Rocket", "Little Devil"], correct: 1, cat: "Silly & Fun", diff: "Easy", explain: "'Little Pea' — a nod to his father, who was nicknamed 'Chicharo' (Pea) for his green eyes." },
+  { question: "Nobby Stiles, the toothless hero of 1966, had what real first name?", options: ["Norbert", "Nigel", "Neville", "Nathaniel"], correct: 0, cat: "Silly & Fun", diff: "Medium", explain: "Norbert Peter Stiles — 'Nobby' to everyone who ever watched him dance around Wembley." },
+  { question: "Which 1970s United forward was nicknamed 'Pancho'?", options: ["Stuart Pearson", "Sammy McIlroy", "Gordon Hill", "Lou Macari"], correct: 0, cat: "Silly & Fun", diff: "Hard", explain: "Stuart Pearson's droopy moustache earned him the nickname 'Pancho' on the terraces." },
+
+  // ----- GUESS THE YEAR -----
+  { question: "In which year did Manchester United complete the historic Treble?", options: ["1994", "1997", "1999", "2001"], correct: 2, cat: "Guess The Year", diff: "Easy", explain: "1999: the Premier League, FA Cup and Champions League all landed in eleven glorious days in May." },
+  { question: "In which year did the Munich Air Disaster take place?", options: ["1953", "1958", "1961", "1964"], correct: 1, cat: "Guess The Year", diff: "Easy", explain: "6 February 1958 — the crash on take-off in Munich claimed 23 lives, including eight players." },
+  { question: "In which year did Sir Alex Ferguson retire as Manchester United manager?", options: ["2011", "2012", "2013", "2014"], correct: 2, cat: "Guess The Year", diff: "Easy", explain: "Ferguson stepped down in May 2013 after signing off with a 20th league title." },
+  { question: "In which year did Manchester United win their first European Cup?", options: ["1966", "1968", "1970", "1972"], correct: 1, cat: "Guess The Year", diff: "Easy", explain: "1968 at Wembley, ten years after Munich, United beat Benfica 4-1." },
+  { question: "In which year did Eric Cantona sign for Manchester United?", options: ["1990", "1992", "1994", "1995"], correct: 1, cat: "Guess The Year", diff: "Medium", explain: "November 1992 — a phone call about Denis Irwin turned into the bargain of the century." },
+  { question: "In which year did United last win the Premier League title?", options: ["2011", "2013", "2015", "2017"], correct: 1, cat: "Guess The Year", diff: "Medium", explain: "2012/13 was Ferguson's farewell title — number 20 for the club." },
+  { question: "In which year did Manchester United win the Champions League in Moscow?", options: ["2006", "2007", "2008", "2009"], correct: 2, cat: "Guess The Year", diff: "Medium", explain: "2008: United beat Chelsea on penalties in the rain at the Luzhniki Stadium." },
+  { question: "In which year did Manchester United last win the FA Cup?", options: ["2016", "2020", "2023", "2024"], correct: 3, cat: "Guess The Year", diff: "Easy", explain: "2024 — Garnacho and Mainoo sank Manchester City 2-1 at Wembley." },
+];
+
+
+// --- EXTRA ICONS ---
+const HeartIcon = (props) => <Icon {...props}><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 1 0-7.8 7.8l1.1 1L12 21l7.7-7.5 1.1-1a5.5 5.5 0 0 0 0-7.9z"></path></Icon>;
+const CalendarIcon = (props) => <Icon {...props}><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></Icon>;
+const PaletteIcon = (props) => <Icon {...props}><circle cx="13.5" cy="6.5" r=".5"></circle><circle cx="17.5" cy="10.5" r=".5"></circle><circle cx="8.5" cy="7.5" r=".5"></circle><circle cx="6.5" cy="12.5" r=".5"></circle><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.5-.7 1.5-1.5 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.8.7-1.5 1.5-1.5H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.8-10-8.8z"></path></Icon>;
+const UsersIcon = (props) => <Icon {...props}><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.9"></path><path d="M16 3.1a4 4 0 0 1 0 7.8"></path></Icon>;
+const ZapIcon = (props) => <Icon {...props}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></Icon>;
+const TargetIcon = (props) => <Icon {...props}><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></Icon>;
+const ScaleIcon = (props) => <Icon {...props}><line x1="12" y1="3" x2="12" y2="21"></line><path d="M5 7h14"></path><path d="M8 7l-3 7h6z"></path><path d="M16 7l-3 7h6z"></path></Icon>;
+const AwardIcon = (props) => <Icon {...props}><circle cx="12" cy="8" r="6"></circle><path d="M15.5 13.5 17 22l-5-3-5 3 1.5-8.5"></path></Icon>;
+const HelpIcon = (props) => <Icon {...props}><circle cx="12" cy="12" r="10"></circle><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12" y2="17"></line></Icon>;
+
+const QUESTION_BANK = [
+  ...REAL_QUESTIONS, ...PACK_MODERN, ...PACK_FERGIE, ...PACK_LEGENDS, ...PACK_HISTORY,
+  ...PACK_TRANSFERS, ...PACK_RECORDS_MGRS, ...PACK_ACADEMY_RIVALS, ...PACK_CULTURE_FUN, ...PACK_FUN_II,
+];
+const CATEGORIES = ["All", ...Array.from(new Set(QUESTION_BANK.map(q => q.cat))).sort()];
 const DIFFICULTIES = ["All", "Easy", "Medium", "Hard"];
 const LENGTHS = [5, 10, 20, 50];
 
+// --- GAME MODES ---
 const MODES = [
-  { id: 'classic', name: 'Classic', tagline: 'Pick your length, chase a high score', desc: 'Answer a set number of questions. Time bonus + streak bonus per correct answer.' },
-  { id: 'sudden', name: 'Sudden Death', tagline: 'One wrong answer ends it all', desc: 'Keep answering until you slip up. How deep into the bank can you go?' },
-  { id: 'blitz', name: 'Blitz', tagline: '90 seconds. Go!', desc: 'Race the clock — answer as many as you can before time runs out.' },
+  {
+    id: 'classic', name: 'Classic', icon: PlayIcon, accent: 'var(--accent)',
+    tagline: 'Pick your length, chase a high score',
+    desc: 'Answer a set number of questions. Faster answers and hot streaks earn more points.',
+    timer: 15, lifelines: true, fixedLength: true,
+  },
+  {
+    id: 'sudden', name: 'Sudden Death', icon: FlameIcon, accent: '#f97316',
+    tagline: 'One wrong answer ends it all',
+    desc: 'Keep answering until you slip up. How deep into the bank can you go?',
+    timer: 15, lifelines: true,
+  },
+  {
+    id: 'lives', name: 'Three Lives', icon: HeartIcon, accent: '#ef4444',
+    tagline: 'Three mistakes and you are out',
+    desc: 'A kinder marathon — you can survive two howlers before the third ends the run.',
+    timer: 15, lifelines: true,
+  },
+  {
+    id: 'blitz', name: 'Blitz', icon: ClockIcon, accent: '#38bdf8',
+    tagline: '90 seconds. Go!',
+    desc: 'Race the clock. Questions auto-advance, so trust your gut and keep the streak alive.',
+    timer: 0,
+  },
+  {
+    id: 'penalty', name: 'Penalty Shootout', icon: TargetIcon, accent: '#22c55e',
+    tagline: 'Best of five against the keeper',
+    desc: 'Every correct answer buries a penalty. Miss and the keeper saves it. Level after five? Sudden death.',
+    timer: 12,
+  },
+  {
+    id: 'truefalse', name: 'True or False', icon: ScaleIcon, accent: '#a855f7',
+    tagline: 'Twenty snap calls, no menu of options',
+    desc: 'We show a question and one answer. Is it right? Two buttons, quick clock, auto-advance.',
+    timer: 8, length: 20,
+  },
+  {
+    id: 'daily', name: 'Daily Challenge', icon: CalendarIcon, accent: '#facc15',
+    tagline: 'Ten questions. Same ten for everyone, all day',
+    desc: 'A fixed set that changes at midnight. Your first attempt each day is the one that counts.',
+    timer: 15, lifelines: true, length: 10,
+  },
+];
+const MODE_MAP = {};
+MODES.forEach(m => { MODE_MAP[m.id] = m; });
+const modeName = (id) => (MODE_MAP[id] || MODES[0]).name;
+
+// --- VISUAL THEMES ---
+const THEMES = [
+  { id: 'home', name: 'Theatre of Dreams', hint: 'The classic red', swatch: ['#dc2626', '#facc15'] },
+  { id: 'away', name: 'Away Whites', hint: 'Silver and steel', swatch: ['#e5e7eb', '#facc15'] },
+  { id: 'third', name: 'Third Kit Blue', hint: 'Midnight blue', swatch: ['#2563eb', '#38bdf8'] },
+  { id: 'treble', name: 'Treble Gold', hint: '1999 vintage', swatch: ['#eab308', '#fde68a'] },
+  { id: 'protest', name: 'Green & Gold', hint: 'Newton Heath colours', swatch: ['#15803d', '#facc15'] },
+  { id: 'night', name: 'Floodlights Off', hint: 'Quiet monochrome', swatch: ['#4b5563', '#e5e7eb'] },
 ];
 
+// --- ACHIEVEMENTS ---
+const ACHIEVEMENTS = [
+  { id: 'debut', name: 'Debut', desc: 'Play your first game', icon: '⚽' },
+  { id: 'streak5', name: 'Hat-trick Hero', desc: 'Put together a streak of 5', icon: '🔥' },
+  { id: 'streak10', name: 'Fergie Time', desc: 'Put together a streak of 10', icon: '⏱️' },
+  { id: 'perfect', name: 'Flawless', desc: '100% in a Classic round of 10 or more', icon: '💯' },
+  { id: 'sudden15', name: 'Iron Man', desc: 'Survive 15 answers in Sudden Death', icon: '🛡️' },
+  { id: 'blitz20', name: 'Counter Attack', desc: '20 correct in a Blitz', icon: '⚡' },
+  { id: 'penwin', name: 'Ice Cold', desc: 'Win a penalty shootout', icon: '🥅' },
+  { id: 'penclean', name: 'Onana Wall', desc: 'Win a shootout without missing', icon: '🧤' },
+  { id: 'tf18', name: 'Snap Judgement', desc: '18 correct calls in True or False', icon: '⚖️' },
+  { id: 'survivor', name: 'Comeback Kings', desc: 'Reach 20 answers in Three Lives', icon: '❤️' },
+  { id: 'daily1', name: 'Matchday Regular', desc: 'Complete a Daily Challenge', icon: '📅' },
+  { id: 'daily5', name: 'Season Ticket', desc: 'Complete 5 Daily Challenges', icon: '🎟️' },
+  { id: 'century', name: 'Centurion', desc: 'Answer 100 questions correctly overall', icon: '💪' },
+  { id: 'scholar', name: 'Club Historian', desc: 'Answer correctly in 10 categories', icon: '📚' },
+  { id: 'legend', name: 'Old Trafford Legend', desc: 'Bank a 10,000-point round', icon: '🏆' },
+];
+
+const LEGEND_NAMES = ["Sir Alex F.", "W. Rooney", "B. Fernandes", "R. Giggs", "P. Scholes", "E. Cantona", "R. Keane", "D. Law", "G. Best", "C. Ronaldo", "D. Yorke", "A. Cole", "O. Solskjaer", "T. Sheringham", "N. Stiles", "B. Charlton", "P. Schmeichel", "N. Vidic"];
+const makeBoard = (top, step, offset) => Array.from({ length: 5 }, (_, i) => ({
+  name: LEGEND_NAMES[(offset + i * 3) % LEGEND_NAMES.length],
+  score: top - i * step,
+}));
 const DEFAULT_BOARDS = {
   classic: [
-    { name: "Sir Alex F.", score: 10000 },
-    { name: "W. Rooney", score: 8500 },
-    { name: "B. Fernandes", score: 7200 },
-    { name: "R. Giggs", score: 6800 },
+    { name: "Sir Alex F.", score: 10000 }, { name: "W. Rooney", score: 8500 },
+    { name: "B. Fernandes", score: 7200 }, { name: "R. Giggs", score: 6800 },
     { name: "P. Scholes", score: 5500 },
   ],
   sudden: [
-    { name: "E. Cantona", score: 9100 },
-    { name: "R. Keane", score: 6500 },
-    { name: "D. Law", score: 4200 },
-    { name: "N. Stiles", score: 2600 },
+    { name: "E. Cantona", score: 9100 }, { name: "R. Keane", score: 6500 },
+    { name: "D. Law", score: 4200 }, { name: "N. Stiles", score: 2600 },
     { name: "G. Best", score: 1500 },
   ],
   blitz: [
-    { name: "C. Ronaldo", score: 3400 },
-    { name: "D. Yorke", score: 2700 },
-    { name: "A. Cole", score: 2100 },
-    { name: "O. Solskjaer", score: 1500 },
+    { name: "C. Ronaldo", score: 3400 }, { name: "D. Yorke", score: 2700 },
+    { name: "A. Cole", score: 2100 }, { name: "O. Solskjaer", score: 1500 },
     { name: "T. Sheringham", score: 900 },
   ],
+  lives: makeBoard(8800, 1400, 1),
+  penalty: makeBoard(6000, 900, 5),
+  truefalse: makeBoard(4200, 600, 9),
+  daily: makeBoard(7000, 1000, 3),
 };
 
-const TIMER_SECONDS = 15;
 const BLITZ_SECONDS = 90;
+const TF_LENGTH = 20;
+const DAILY_LENGTH = 10;
+const PEN_ROUNDS = 5;
+const CPU_PEN_ACCURACY = 0.66;
 const RECENT_KEY = 'mufc_recent';
 
-// Unbiased Fisher-Yates shuffle (returns a new array)
+// --- RANDOMNESS ---
 const shuffle = (arr) => {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {
@@ -696,15 +1023,40 @@ const shuffle = (arr) => {
   }
   return a;
 };
+// Deterministic PRNG so the Daily Challenge is identical for every player, all day
+const hashStr = (s) => {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+};
+const mulberry32 = (seed) => {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+};
+const seededShuffle = (arr, rnd) => {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+const todayKey = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 
-// --- PERSISTENCE HELPERS ---
+// --- PERSISTENCE ---
 const load = (key, fallback) => {
   try {
     const raw = localStorage.getItem(key);
     return raw ? JSON.parse(raw) : fallback;
-  } catch (e) {
-    return fallback;
-  }
+  } catch (e) { return fallback; }
 };
 const save = (key, value) => {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* ignore */ }
@@ -743,7 +1095,10 @@ const useSound = (enabledRef) => {
       case 'wrong': tone(200, 0, 0.25, 'sawtooth', 0.12); tone(150, 0.08, 0.25, 'sawtooth', 0.12); break;
       case 'tick': tone(900, 0, 0.05, 'square', 0.06); break;
       case 'click': tone(500, 0, 0.05, 'square', 0.05); break;
-      case 'finish': tone(523, 0, 0.15, 'triangle'); tone(659, 0.13, 0.15, 'triangle'); tone(784, 0.26, 0.15, 'triangle'); tone(1046, 0.39, 0.3, 'triangle'); break;
+      case 'goal': tone(523, 0, 0.1, 'square', 0.1); tone(784, 0.09, 0.14, 'square', 0.1); tone(1046, 0.2, 0.22, 'triangle', 0.12); break;
+      case 'save': tone(330, 0, 0.14, 'sawtooth', 0.1); tone(220, 0.12, 0.22, 'sawtooth', 0.1); break;
+      case 'badge': tone(784, 0, 0.12, 'triangle'); tone(988, 0.11, 0.12, 'triangle'); tone(1319, 0.22, 0.26, 'triangle'); break;
+      case 'finish': tone(523, 0, 0.15, 'triangle'); tone(659, 0.13, 0.15, 'triangle'); tone(784, 0.26, 0.15, 'triangle'); tone(1046, 0.39, 0.4, 'triangle'); break;
       default: break;
     }
   }, []);
@@ -751,7 +1106,7 @@ const useSound = (enabledRef) => {
   return { play, unlock };
 };
 
-// --- FULLSCREEN (with webkit fallbacks; button hides itself where unsupported, e.g. iPhone Safari) ---
+// --- FULLSCREEN (with webkit fallbacks; hides itself where unsupported, e.g. iPhone Safari) ---
 const useFullscreen = () => {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const supported = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
@@ -780,73 +1135,53 @@ const useFullscreen = () => {
   return { isFullscreen, toggle, supported };
 };
 
-// Haptic feedback on mobile (no-op where unsupported)
-const buzz = (pattern) => {
-  try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* ignore */ }
-};
-
 // --- COMPONENTS ---
 
-const SpotlightBackground = () => (
-  <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden bg-black">
-    <div className="absolute inset-0 bg-gradient-to-b from-red-950 via-black to-black opacity-90"></div>
-    <div className="absolute -top-32 -left-32 w-96 h-96 bg-red-600 rounded-full mix-blend-screen filter blur-[120px] opacity-60 animate-pulse" style={{ animationDuration: '4s' }}></div>
-    <div className="absolute -top-20 left-1/2 transform -translate-x-1/2 w-[500px] h-[500px] bg-red-600 rounded-full mix-blend-screen filter blur-[140px] opacity-70"></div>
-    <div className="absolute -top-32 -right-32 w-96 h-96 bg-red-600 rounded-full mix-blend-screen filter blur-[120px] opacity-60 animate-pulse" style={{ animationDuration: '5s' }}></div>
-    <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(255,255,255,0.05)_0,transparent_1px)] bg-[length:24px_24px] opacity-30"></div>
+const AppBackground = () => (
+  <div className="app-bg" aria-hidden="true">
+    <div className="wash"></div>
+    <div className="blob drift" style={{ top: '-8rem', left: '-6rem', width: '22rem', height: '22rem' }}></div>
+    <div className="blob drift" style={{ top: '-10rem', left: '50%', width: '28rem', height: '28rem', marginLeft: '-14rem', animationDelay: '2s' }}></div>
+    <div className="blob drift" style={{ bottom: '-10rem', right: '-6rem', width: '22rem', height: '22rem', animationDelay: '4s' }}></div>
+    <div className="dots"></div>
   </div>
 );
 
-const Logo = () => (
-  <div className="relative z-10 flex flex-col items-center mb-6 drop-shadow-2xl">
-    <div className="bg-black/30 backdrop-blur-md p-6 rounded-3xl border border-red-900/50 shadow-[0_0_30px_rgba(220,38,38,0.3)] flex flex-col items-center">
-      <img
-        src="https://iili.io/CfNugZx.md.png"
-        alt="United Road Logo"
-        className="w-48 md:w-64 object-contain drop-shadow-[0_0_15px_rgba(220,38,38,0.8)] transition-transform hover:scale-105 duration-300"
-      />
-      <div className="mt-6 text-center tracking-wider">
-        <h1 className="text-4xl md:text-5xl font-black uppercase flex flex-col items-center">
-          <span className="text-white drop-shadow-md tracking-[0.2em] mb-1">PUB QUIZ</span>
-          <span className="text-transparent bg-clip-text bg-gradient-to-b from-[#fde047] via-[#ca8a04] to-[#854d0e] drop-shadow-[0_2px_2px_rgba(0,0,0,0.8)] text-lg md:text-xl font-bold tracking-widest border-t border-yellow-700/50 pt-2 w-full">
-            THE ULTIMATE TEST
-          </span>
-        </h1>
-      </div>
-    </div>
+const Logo = ({ compact }) => (
+  <div className="flex flex-col items-center">
+    <img
+      src="https://iili.io/CfNugZx.md.png"
+      alt="United Road logo"
+      style={{ maxHeight: compact ? '11vh' : '17vh' }}
+      className="object-contain drop-shadow-[0_0_15px_var(--glow)]"
+    />
+    <h1 className="mt-2 flex flex-col items-center font-black uppercase leading-none">
+      <span className="text-white tracking-[0.25em]" style={{ fontSize: 'clamp(1rem, 3.2vh, 1.9rem)' }}>Pub Quiz</span>
+      <span
+        className="text-transparent bg-clip-text tracking-[0.12em] mt-1"
+        style={{ backgroundImage: 'linear-gradient(180deg, var(--gold), var(--gold-2))', fontSize: 'clamp(.7rem, 1.8vh, 1.05rem)' }}
+      >
+        The Ultimate Test
+      </span>
+    </h1>
   </div>
 );
 
-const ActionButton = ({ onClick, children, variant = 'red', className = '', icon: IconComponent }) => {
-  const baseStyle = "relative w-72 py-4 px-6 font-bold text-xl uppercase tracking-wider rounded-lg transition-all duration-150 active:translate-y-1 active:border-b-0 flex items-center justify-center gap-3 z-10 cursor-pointer";
-  const variants = {
-    red: "bg-gradient-to-b from-red-600 to-red-800 text-white border-b-4 border-red-950 hover:from-red-500 hover:to-red-700 shadow-[0_0_15px_rgba(220,38,38,0.4)]",
-    gold: "bg-gradient-to-b from-yellow-300 via-yellow-500 to-yellow-600 text-yellow-950 border-b-4 border-yellow-800 hover:from-yellow-200 hover:to-yellow-400 shadow-[0_0_15px_rgba(202,138,4,0.4)]",
-    dark: "bg-gradient-to-b from-gray-800 to-gray-900 text-white border-b-4 border-black hover:from-gray-700 hover:to-gray-800",
-  };
-  return (
-    <button onClick={onClick} className={`${baseStyle} ${variants[variant]} ${className}`}>
-      {IconComponent && <IconComponent size={24} />}
-      {children}
-    </button>
-  );
-};
-
-// Pill-style selector for the setup screen
-const Chip = ({ active, onClick, children }) => (
+const ActionButton = ({ onClick, children, variant = 'accent', icon: IconComponent, className = '', disabled }) => (
   <button
     onClick={onClick}
-    className={`px-4 py-2 rounded-full font-bold text-sm md:text-base tracking-wide transition-all duration-150 border ${
-      active
-        ? 'bg-gradient-to-b from-red-600 to-red-800 text-white border-red-950 shadow-[0_0_12px_rgba(220,38,38,0.5)]'
-        : 'bg-black/50 text-gray-300 border-red-900/40 hover:border-red-600/60 hover:text-white'
-    }`}
+    disabled={disabled}
+    className={`btn btn-lg btn-${variant} w-full ${className}`}
   >
+    {IconComponent && <IconComponent size={20} />}
     {children}
   </button>
 );
 
-// Floating fullscreen toggle, visible on every screen
+const Chip = ({ active, onClick, children }) => (
+  <button onClick={onClick} className={`chip ${active ? 'active' : ''}`}>{children}</button>
+);
+
 const FullscreenButton = ({ isFullscreen, onToggle, supported }) => {
   if (!supported) return null;
   return (
@@ -854,53 +1189,97 @@ const FullscreenButton = ({ isFullscreen, onToggle, supported }) => {
       onClick={onToggle}
       title={isFullscreen ? 'Exit full screen (F)' : 'Full screen (F)'}
       aria-label={isFullscreen ? 'Exit full screen' : 'Enter full screen'}
-      className="fixed top-3 right-3 z-50 w-11 h-11 flex items-center justify-center rounded-full bg-black/50 backdrop-blur-md border border-red-900/50 text-gray-300 hover:text-white hover:border-red-500/70 hover:shadow-[0_0_12px_rgba(220,38,38,0.5)] active:scale-95 transition-all"
+      className="fixed z-50 w-10 h-10 flex items-center justify-center rounded-full bg-black/50 backdrop-blur-md border text-gray-300 hover:text-white"
+      style={{ top: 'calc(env(safe-area-inset-top, 0px) + 10px)', right: '10px', borderColor: 'var(--line)' }}
     >
-      {isFullscreen ? <MinimizeIcon size={20} /> : <MaximizeIcon size={20} />}
+      {isFullscreen ? <MinimizeIcon size={18} /> : <MaximizeIcon size={18} />}
     </button>
   );
 };
 
-// --- MAIN APP COMPONENT ---
+const BackButton = ({ onClick }) => (
+  <button
+    onClick={onClick}
+    className="fixed z-50 h-10 px-3 flex items-center gap-1 rounded-full bg-black/50 backdrop-blur-md border text-gray-300 hover:text-white text-xs font-bold uppercase tracking-wider"
+    style={{ top: 'calc(env(safe-area-inset-top, 0px) + 10px)', left: '10px', borderColor: 'var(--line)' }}
+  >
+    <ArrowLeftIcon size={16} /> Back
+  </button>
+);
+
+const ScreenTitle = ({ icon: IconComponent, children }) => (
+  <h2 className="no-shrink flex items-center justify-center gap-3 font-black uppercase tracking-[0.2em] text-white mb-4"
+      style={{ fontSize: 'clamp(1.2rem, 3.4vh, 2rem)' }}>
+    {IconComponent && <IconComponent size={26} className="accent-text" />}
+    {children}
+  </h2>
+);
+
+const StatBlock = ({ value, label, tint }) => (
+  <div className="text-center px-3">
+    <div className="font-black text-white leading-none" style={{ fontSize: 'clamp(1rem, 2.6vh, 1.5rem)', color: tint }}>{value}</div>
+    <div className="text-[9px] uppercase tracking-[0.15em] muted-text mt-1">{label}</div>
+  </div>
+);
+
+const Toast = ({ badge }) => (
+  <div className="toast">
+    <span style={{ fontSize: '1.2rem' }}>{badge.icon}</span>
+    <p className="text-xs font-bold whitespace-nowrap">
+      <span className="accent-text uppercase tracking-widest">Unlocked · </span>
+      <span className="text-white">{badge.name}</span>
+    </p>
+  </div>
+);
+
+const Toggle = ({ on, onClick, label, icon: IconComponent }) => (
+  <div className="card-flat p-3 flex justify-between items-center">
+    <div className="flex items-center gap-3">
+      {IconComponent && <IconComponent size={20} style={{ color: on ? 'var(--accent)' : 'var(--muted)' }} />}
+      <span className="text-white font-bold text-sm">{label}</span>
+    </div>
+    <button onClick={onClick}
+            className="w-14 h-8 rounded-full p-1 transition-colors"
+            style={{ background: on ? 'var(--accent)' : '#374151' }}
+            role="switch" aria-checked={on} aria-label={label}>
+      <div className="w-6 h-6 bg-white rounded-full transition-transform"
+           style={{ transform: on ? 'translateX(24px)' : 'translateX(0)' }} />
+    </button>
+  </div>
+);
+
+// --- MAIN APP ---
 function App() {
   const [screen, setScreen] = useState('menu');
-  const [activeQuestions, setActiveQuestions] = useState([]);
+
+  // Round state
+  const [items, setItems] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [score, setScore] = useState(0);
   const [correctCount, setCorrectCount] = useState(0);
+  const [answeredCount, setAnsweredCount] = useState(0);
   const [streak, setStreak] = useState(0);
   const [maxStreak, setMaxStreak] = useState(0);
   const [lastGain, setLastGain] = useState(0);
   const [selectedAnswer, setSelectedAnswer] = useState(null);
   const [isAnswerCorrect, setIsAnswerCorrect] = useState(null);
+  const [roundOver, setRoundOver] = useState(false);
+  const [lives, setLives] = useState(3);
+  const [timeLeft, setTimeLeft] = useState(15);
+  const [blitzLeft, setBlitzLeft] = useState(BLITZ_SECONDS);
 
-  const [timeLeft, setTimeLeft] = useState(TIMER_SECONDS);
-  const currentIndexRef = useRef(0);
-  useEffect(() => { currentIndexRef.current = currentIndex; }, [currentIndex]);
-
-  // Persisted state
-  const [settings, setSettings] = useState(() => load('mufc_settings', { timer: true, sound: true }));
-  const [boards, setBoards] = useState(() => {
-    const stored = load('mufc_boards', null);
-    if (stored) return { ...DEFAULT_BOARDS, ...stored };
-    // Migrate the old single classic leaderboard if present
-    const legacy = load('mufc_leaderboard', null);
-    return legacy ? { ...DEFAULT_BOARDS, classic: legacy } : DEFAULT_BOARDS;
-  });
-  const [playerName, setPlayerName] = useState(() => load('mufc_playername', ''));
-  const [savedThisRound, setSavedThisRound] = useState(false);
-  const [shareMsg, setShareMsg] = useState('');
-  const [stats, setStats] = useState(() => load('mufc_stats', { plays: 0, correct: 0, answered: 0, best: {} }));
-
-  // 50:50 lifeline (one per round, Classic & Sudden Death)
+  // Lifelines
   const [fiftyUsed, setFiftyUsed] = useState(false);
   const [hiddenOpts, setHiddenOpts] = useState([]);
+  const [crowdUsed, setCrowdUsed] = useState(false);
+  const [crowd, setCrowd] = useState(null);
 
-  // Two-tap quit guard so a stray tap can't kill a run
-  const [quitArmed, setQuitArmed] = useState(false);
-  const quitTimerRef = useRef(null);
-
-  const { isFullscreen, toggle: toggleFullscreen, supported: fsSupported } = useFullscreen();
+  // Penalty shootout
+  const [pen, setPen] = useState({ you: [], cpu: [], msg: '', turn: 'you' });
+  const penRef = useRef(pen);
+  useEffect(() => { penRef.current = pen; }, [pen]);
+  const penTimers = useRef([]);
+  const clearPenTimers = () => { penTimers.current.forEach(clearTimeout); penTimers.current = []; };
 
   // Setup choices
   const [mode, setMode] = useState('classic');
@@ -909,75 +1288,134 @@ function App() {
   const [quizLength, setQuizLength] = useState(10);
   const [boardTab, setBoardTab] = useState('classic');
 
-  // Round tracking for Sudden Death / Blitz
-  const [answeredCount, setAnsweredCount] = useState(0);
-  const [blitzLeft, setBlitzLeft] = useState(BLITZ_SECONDS);
+  // Persisted state
+  const [settings, setSettings] = useState(() => {
+    const s = load('mufc_settings', {});
+    return { timer: true, sound: true, haptics: true, motion: true, theme: 'home', ...s };
+  });
+  const [boards, setBoards] = useState(() => {
+    const stored = load('mufc_boards', null);
+    if (stored) return { ...DEFAULT_BOARDS, ...stored };
+    const legacy = load('mufc_leaderboard', null);
+    return legacy ? { ...DEFAULT_BOARDS, classic: legacy } : DEFAULT_BOARDS;
+  });
+  const [playerName, setPlayerName] = useState(() => load('mufc_playername', ''));
+  const [stats, setStats] = useState(() => {
+    const s = load('mufc_stats', {});
+    return { plays: 0, correct: 0, answered: 0, best: {}, cats: {}, badges: {}, ...s };
+  });
+  const [daily, setDaily] = useState(() => load('mufc_daily', { date: '', score: 0, correct: 0, count: 0 }));
 
-  // Sound engine reads latest "sound" setting via ref
+  const [savedThisRound, setSavedThisRound] = useState(false);
+  const [shareMsg, setShareMsg] = useState('');
+  const [quitArmed, setQuitArmed] = useState(false);
+  const quitTimerRef = useRef(null);
+  const [toast, setToast] = useState(null);
+  const toastTimer = useRef(null);
+  const [newBadges, setNewBadges] = useState([]);
+
+  const { isFullscreen, toggle: toggleFullscreen, supported: fsSupported } = useFullscreen();
+
   const soundRef = useRef(settings.sound);
   useEffect(() => { soundRef.current = settings.sound; }, [settings.sound]);
   const { play, unlock } = useSound(soundRef);
+  const buzz = useCallback((pattern) => {
+    if (!settings.haptics) return;
+    try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* ignore */ }
+  }, [settings.haptics]);
 
-  // Persist settings & leaderboards whenever they change
+  const currentIndexRef = useRef(0);
+  useEffect(() => { currentIndexRef.current = currentIndex; }, [currentIndex]);
+  const livesRef = useRef(3);
+  useEffect(() => { livesRef.current = lives; }, [lives]);
+  const advanceTimers = useRef([]);
+  const queueAdvance = (fn, delay) => {
+    const id = setTimeout(fn, delay);
+    advanceTimers.current.push(id);
+  };
+  const clearAdvanceTimers = () => { advanceTimers.current.forEach(clearTimeout); advanceTimers.current = []; };
+  useEffect(() => () => { clearAdvanceTimers(); clearPenTimers(); }, []);
+
+  // Persistence + theme
   useEffect(() => { save('mufc_settings', settings); }, [settings]);
   useEffect(() => { save('mufc_boards', boards); }, [boards]);
   useEffect(() => { save('mufc_stats', stats); }, [stats]);
-
-  // Record career stats once per finished round (runs after render, so values are current)
-  const statsRecordedRef = useRef(false);
+  useEffect(() => { save('mufc_daily', daily); }, [daily]);
   useEffect(() => {
-    if (screen !== 'result') { statsRecordedRef.current = false; return; }
-    if (statsRecordedRef.current) return;
-    statsRecordedRef.current = true;
-    setStats(prev => {
-      const best = { ...(prev.best || {}) };
-      best[mode] = Math.max(best[mode] || 0, score);
-      return {
-        plays: (prev.plays || 0) + 1,
-        correct: (prev.correct || 0) + correctCount,
-        answered: (prev.answered || 0) + answeredCount,
-        best,
-      };
-    });
-  }, [screen]);
+    document.body.dataset.theme = settings.theme || 'home';
+    document.body.classList.toggle('no-motion', settings.motion === false);
+  }, [settings.theme, settings.motion]);
+
+  const modeCfg = MODE_MAP[mode] || MODES[0];
+  const usesPerQuestionTimer = mode !== 'blitz' && settings.timer;
+  const timerSeconds = modeCfg.timer || 15;
+  const lifelinesAllowed = !!modeCfg.lifelines;
+  const dailyDoneToday = daily.date === todayKey();
 
   const matches = (q) =>
     (category === 'All' || q.cat === category) &&
     (difficulty === 'All' || q.diff === difficulty);
-
   const availableCount = QUESTION_BANK.filter(matches).length;
 
-  const beginQuiz = () => {
-    unlock(); // unlock audio on user gesture
-    const pool = QUESTION_BANK.filter(matches);
+  const showToast = (badge) => {
+    setToast(badge);
+    play('badge');
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 4200);
+  };
 
-    // Sudden Death & Blitz run through the whole (shuffled) pool;
-    // Classic uses the chosen length and avoids recently-seen questions.
-    let picked;
-    if (mode === 'classic') {
+  // Shuffle each question's options so the answer isn't always in the same slot
+  const prepare = (list, rnd) => list.map(q => {
+    const pairs = q.options.map((opt, i) => ({ opt, i }));
+    const order = rnd ? seededShuffle(pairs, rnd) : shuffle(pairs);
+    return { ...q, options: order.map(o => o.opt), correct: order.findIndex(o => o.i === q.correct) };
+  });
+
+  // True or False turns a normal question into a single claim to judge
+  const buildTrueFalse = (pool, count) => shuffle(pool).slice(0, count).map(q => {
+    const claimIsTrue = Math.random() < 0.5;
+    const wrongIdxs = q.options.map((_, i) => i).filter(i => i !== q.correct);
+    const shownIdx = claimIsTrue ? q.correct : wrongIdxs[Math.floor(Math.random() * wrongIdxs.length)];
+    return {
+      ...q,
+      claim: q.options[shownIdx],
+      realAnswer: q.options[q.correct],
+      options: ['TRUE', 'FALSE'],
+      correct: claimIsTrue ? 0 : 1,
+      isTF: true,
+    };
+  });
+
+  const buildRound = (forMode) => {
+    if (forMode === 'daily') {
+      const rnd = mulberry32(hashStr('mufc-daily-' + todayKey()));
+      const picked = seededShuffle(QUESTION_BANK, rnd).slice(0, DAILY_LENGTH);
+      return prepare(picked, rnd);
+    }
+    const pool = QUESTION_BANK.filter(matches);
+    if (!pool.length) return [];
+    if (forMode === 'truefalse') return buildTrueFalse(pool, Math.min(TF_LENGTH, pool.length));
+    if (forMode === 'classic') {
       const recent = load(RECENT_KEY, []);
       const fresh = pool.filter(q => !recent.includes(q.question));
       const need = Math.min(quizLength, pool.length);
       const sourcePool = fresh.length >= need ? fresh : pool;
-      picked = shuffle(sourcePool).slice(0, need);
-      const newRecent = [...picked.map(q => q.question), ...recent].slice(0, 200);
-      save(RECENT_KEY, newRecent);
-    } else {
-      picked = shuffle(pool);
+      const picked = shuffle(sourcePool).slice(0, need);
+      save(RECENT_KEY, [...picked.map(q => q.question), ...recent].slice(0, 200));
+      return prepare(picked);
     }
+    return prepare(shuffle(pool));
+  };
 
-    // Shuffle each question's options so the correct answer isn't always
-    // in the same slot, and recompute where the correct answer landed.
-    const prepared = picked.map(q => {
-      const order = shuffle(q.options.map((opt, i) => ({ opt, i })));
-      return {
-        ...q,
-        options: order.map(o => o.opt),
-        correct: order.findIndex(o => o.i === q.correct),
-      };
-    });
-
-    setActiveQuestions(prepared);
+  const beginQuiz = (forMode) => {
+    const m = forMode || mode;
+    unlock();
+    clearAdvanceTimers();
+    clearPenTimers();
+    const prepared = buildRound(m);
+    if (!prepared.length) return;
+    setMode(m);
+    setItems(prepared);
     setCurrentIndex(0);
     setScore(0);
     setCorrectCount(0);
@@ -987,66 +1425,101 @@ function App() {
     setLastGain(0);
     setSelectedAnswer(null);
     setIsAnswerCorrect(null);
-    setSavedThisRound(false);
-    setShareMsg('');
+    setRoundOver(false);
+    setLives(3);
+    livesRef.current = 3;
     setFiftyUsed(false);
     setHiddenOpts([]);
+    setCrowdUsed(false);
+    setCrowd(null);
+    setPen({ you: [], cpu: [], msg: '', turn: 'you' });
+    penRef.current = { you: [], cpu: [], msg: '', turn: 'you' };
+    setSavedThisRound(false);
+    setShareMsg('');
     setQuitArmed(false);
-    setTimeLeft(TIMER_SECONDS);
+    setNewBadges([]);
+    setTimeLeft((MODE_MAP[m] || MODES[0]).timer || 15);
     setBlitzLeft(BLITZ_SECONDS);
     setScreen('quiz');
   };
 
-  // Per-question countdown (Classic & Sudden Death). Blitz uses its own clock.
-  useEffect(() => {
-    if (screen !== 'quiz' || mode === 'blitz' || !settings.timer || selectedAnswer !== null) return;
-    if (timeLeft === 0) {
-      handleAnswerTimeOut();
-      return;
-    }
-    if (timeLeft <= 5) play('tick');
-    const timer = setInterval(() => setTimeLeft(prev => prev - 1), 1000);
-    return () => clearInterval(timer);
-  }, [timeLeft, screen, selectedAnswer, settings.timer, mode]);
-
-  // Blitz global clock — runs whatever happens until time is up.
-  useEffect(() => {
-    if (screen !== 'quiz' || mode !== 'blitz') return;
-    if (blitzLeft === 0) {
-      finishQuiz();
-      return;
-    }
-    if (blitzLeft <= 10) play('tick');
-    const timer = setInterval(() => setBlitzLeft(prev => prev - 1), 1000);
-    return () => clearInterval(timer);
-  }, [blitzLeft, screen, mode]);
+  const finishQuiz = useCallback((bonus) => {
+    clearAdvanceTimers();
+    clearPenTimers();
+    if (bonus) setScore(prev => prev + bonus);
+    play('finish');
+    setScreen('result');
+  }, [play]);
 
   const goToNextQuestion = useCallback(() => {
-    if (currentIndexRef.current < activeQuestions.length - 1) {
+    if (currentIndexRef.current < items.length - 1) {
       setCurrentIndex(prev => prev + 1);
       setSelectedAnswer(null);
       setIsAnswerCorrect(null);
       setHiddenOpts([]);
-      setTimeLeft(TIMER_SECONDS);
+      setCrowd(null);
+      setTimeLeft(timerSeconds);
     } else {
       finishQuiz();
     }
-  }, [activeQuestions.length]);
+  }, [items.length, timerSeconds, finishQuiz]);
 
-  const handleAnswerTimeOut = useCallback(() => {
-    setSelectedAnswer(-1);
-    setIsAnswerCorrect(false);
-    setAnsweredCount(prev => prev + 1);
+  // --- Penalty shootout sequencing ---
+  const resolveShootout = (state) => {
+    const yourGoals = state.you.filter(Boolean).length;
+    const cpuGoals = state.cpu.filter(Boolean).length;
+    const kicks = Math.min(state.you.length, state.cpu.length);
+    const remaining = Math.max(0, PEN_ROUNDS - kicks);
+    const decided = kicks >= PEN_ROUNDS
+      ? yourGoals !== cpuGoals
+      : Math.abs(yourGoals - cpuGoals) > remaining;
+    if (decided) finishQuiz(yourGoals > cpuGoals ? 2000 : 0);
+    else goToNextQuestion();
+  };
+
+  const runShootoutSequence = (playerScored) => {
+    setPen(p => ({ ...p, msg: playerScored ? 'GOAL! Top corner.' : 'Saved! The keeper guessed right.' }));
+    play(playerScored ? 'goal' : 'save');
+    penTimers.current.push(setTimeout(() => {
+      const afterYou = { ...penRef.current, you: [...penRef.current.you, playerScored], turn: 'cpu', msg: 'The rivals step up…' };
+      penRef.current = afterYou;
+      setPen(afterYou);
+      penTimers.current.push(setTimeout(() => {
+        const cpuScored = Math.random() < CPU_PEN_ACCURACY;
+        const afterCpu = {
+          ...penRef.current,
+          cpu: [...penRef.current.cpu, cpuScored],
+          turn: 'you',
+          msg: cpuScored ? 'They score. Level heads needed.' : 'SAVED! Onana denies them!',
+        };
+        penRef.current = afterCpu;
+        setPen(afterCpu);
+        play(cpuScored ? 'save' : 'goal');
+        penTimers.current.push(setTimeout(() => resolveShootout(afterCpu), 1250));
+      }, 1150));
+    }, 1050));
+  };
+
+  // --- Answering ---
+  const applyWrongOutcome = () => {
     setStreak(0);
     setLastGain(0);
     play('wrong');
     buzz([60, 40, 60]);
-  }, []);
+    if (mode === 'sudden') setRoundOver(true);
+    else if (mode === 'lives') {
+      const left = livesRef.current - 1;
+      livesRef.current = left;
+      setLives(left);
+      if (left <= 0) setRoundOver(true);
+    }
+  };
 
   const handleAnswer = (index) => {
-    if (selectedAnswer !== null) return;
+    const q = items[currentIndex];
+    if (selectedAnswer !== null || !q) return;
     setSelectedAnswer(index);
-    const correct = index === activeQuestions[currentIndex].correct;
+    const correct = index === q.correct;
     setIsAnswerCorrect(correct);
     setAnsweredCount(prev => prev + 1);
 
@@ -1054,46 +1527,101 @@ function App() {
       const newStreak = streak + 1;
       let gain;
       if (mode === 'blitz') {
-        // Flat reward + growing streak bonus; speed comes from answering more.
         gain = 100 + Math.min(newStreak - 1, 10) * 20;
+      } else if (mode === 'truefalse') {
+        const timeBonus = usesPerQuestionTimer ? Math.round((timeLeft / timerSeconds) * 150) : 0;
+        gain = 150 + timeBonus + Math.min(newStreak - 1, 8) * 25;
+      } else if (mode === 'penalty') {
+        gain = 400 + (usesPerQuestionTimer ? Math.round((timeLeft / timerSeconds) * 200) : 0);
       } else {
-        const timeBonus = settings.timer ? Math.round((timeLeft / TIMER_SECONDS) * 500) : 0;
-        const streakBonus = Math.min(newStreak - 1, 5) * 100; // up to +500 for hot streaks
-        gain = 500 + timeBonus + streakBonus;
+        const timeBonus = usesPerQuestionTimer ? Math.round((timeLeft / timerSeconds) * 500) : 0;
+        gain = 500 + timeBonus + Math.min(newStreak - 1, 5) * 100;
       }
       setScore(prev => prev + gain);
       setLastGain(gain);
       setCorrectCount(prev => prev + 1);
       setStreak(newStreak);
       setMaxStreak(prev => Math.max(prev, newStreak));
+      setStats(prev => ({ ...prev, cats: { ...(prev.cats || {}), [q.cat]: ((prev.cats || {})[q.cat] || 0) + 1 } }));
       play('correct');
       buzz(30);
-      if (mode === 'blitz') setTimeout(() => { if (currentIndexRef.current === currentIndex) goToNextQuestion(); }, 650);
     } else {
-      setStreak(0);
-      setLastGain(0);
-      play('wrong');
-      buzz([60, 40, 60]);
-      if (mode === 'blitz') setTimeout(() => { if (currentIndexRef.current === currentIndex) goToNextQuestion(); }, 900);
+      applyWrongOutcome();
     }
+
+    if (mode === 'penalty') runShootoutSequence(correct);
+    else if (mode === 'blitz') queueAdvance(() => goToNextQuestion(), correct ? 620 : 900);
+    else if (mode === 'truefalse') queueAdvance(() => goToNextQuestion(), correct ? 900 : 1500);
   };
 
-  // 50:50 lifeline — hides two wrong options, once per round (not in Blitz)
+  const handleTimeOut = () => {
+    setSelectedAnswer(-1);
+    setIsAnswerCorrect(false);
+    setAnsweredCount(prev => prev + 1);
+    applyWrongOutcome();
+    if (mode === 'penalty') runShootoutSequence(false);
+    else if (mode === 'truefalse') queueAdvance(() => goToNextQuestion(), 1500);
+  };
+  // The countdown effect fires this, so keep a ref pointing at the latest closure
+  const timeoutRef = useRef(handleTimeOut);
+  useEffect(() => { timeoutRef.current = handleTimeOut; });
+
+  // Per-question countdown (everything except Blitz, which has one global clock)
+  useEffect(() => {
+    if (screen !== 'quiz' || mode === 'blitz' || !settings.timer || selectedAnswer !== null) return;
+    if (timeLeft === 0) { timeoutRef.current(); return; }
+    if (timeLeft <= 5) play('tick');
+    const t = setInterval(() => setTimeLeft(prev => prev - 1), 1000);
+    return () => clearInterval(t);
+  }, [timeLeft, screen, selectedAnswer, settings.timer, mode, play]);
+
+  // Blitz global clock
+  useEffect(() => {
+    if (screen !== 'quiz' || mode !== 'blitz') return;
+    if (blitzLeft === 0) { finishQuiz(); return; }
+    if (blitzLeft <= 10) play('tick');
+    const t = setInterval(() => setBlitzLeft(prev => prev - 1), 1000);
+    return () => clearInterval(t);
+  }, [blitzLeft, screen, mode, play, finishQuiz]);
+
+  // --- Lifelines ---
   const activateFifty = () => {
-    if (fiftyUsed || selectedAnswer !== null || mode === 'blitz') return;
-    const q = activeQuestions[currentIndex];
-    if (!q) return;
+    const q = items[currentIndex];
+    if (fiftyUsed || selectedAnswer !== null || !lifelinesAllowed || !q) return;
     const wrong = q.options.map((_, i) => i).filter(i => i !== q.correct);
     setHiddenOpts(shuffle(wrong).slice(0, 2));
     setFiftyUsed(true);
     play('click');
   };
 
-  // Quit needs a confirming second tap within 2.5s
+  const askTheCrowd = () => {
+    const q = items[currentIndex];
+    if (crowdUsed || selectedAnswer !== null || !lifelinesAllowed || !q) return;
+    const visible = q.options.map((_, i) => i).filter(i => !hiddenOpts.includes(i));
+    const others = visible.filter(i => i !== q.correct);
+    const pct = {};
+    // The Stretford End is usually right, but never unanimous
+    pct[q.correct] = 44 + Math.floor(Math.random() * 26);
+    let remaining = 100 - pct[q.correct];
+    const weights = others.map(() => Math.random() + 0.2);
+    const total = weights.reduce((a, b) => a + b, 0) || 1;
+    let used = 0;
+    others.forEach((idx, k) => {
+      const share = k === others.length - 1 ? remaining - used : Math.round((remaining * weights[k]) / total);
+      pct[idx] = Math.max(0, share);
+      used += pct[idx];
+    });
+    setCrowd(pct);
+    setCrowdUsed(true);
+    play('click');
+  };
+
   const quitQuiz = () => {
     play('click');
     if (quitArmed) {
       clearTimeout(quitTimerRef.current);
+      clearAdvanceTimers();
+      clearPenTimers();
       setQuitArmed(false);
       setScreen('menu');
     } else {
@@ -1103,10 +1631,64 @@ function App() {
     }
   };
 
-  const finishQuiz = () => {
-    play('finish');
-    setScreen('result');
-  };
+  // --- End of round bookkeeping: career stats, daily record, achievements ---
+  const recordedRef = useRef(false);
+  useEffect(() => {
+    if (screen !== 'result') { recordedRef.current = false; return; }
+    if (recordedRef.current) return;
+    recordedRef.current = true;
+
+    const yourGoals = penRef.current.you.filter(Boolean).length;
+    const cpuGoals = penRef.current.cpu.filter(Boolean).length;
+    const wonShootout = mode === 'penalty' && yourGoals > cpuGoals;
+    const perfectShootout = wonShootout && penRef.current.you.every(Boolean);
+    const isDaily = mode === 'daily';
+    const firstDailyToday = isDaily && daily.date !== todayKey();
+
+    if (firstDailyToday) {
+      setDaily({ date: todayKey(), score, correct: correctCount, count: (daily.count || 0) + 1 });
+    }
+
+    const best = { ...(stats.best || {}) };
+    best[mode] = Math.max(best[mode] || 0, score);
+    const nextStats = {
+      ...stats,
+      plays: (stats.plays || 0) + 1,
+      correct: (stats.correct || 0) + correctCount,
+      answered: (stats.answered || 0) + answeredCount,
+      best,
+    };
+
+    const dailyCount = (daily.count || 0) + (firstDailyToday ? 1 : 0);
+    const earned = {
+      debut: true,
+      streak5: maxStreak >= 5,
+      streak10: maxStreak >= 10,
+      perfect: mode === 'classic' && items.length >= 10 && correctCount === items.length,
+      sudden15: mode === 'sudden' && correctCount >= 15,
+      blitz20: mode === 'blitz' && correctCount >= 20,
+      penwin: wonShootout,
+      penclean: perfectShootout,
+      tf18: mode === 'truefalse' && correctCount >= 18,
+      survivor: mode === 'lives' && answeredCount >= 20,
+      daily1: isDaily,
+      daily5: dailyCount >= 5,
+      century: nextStats.correct >= 100,
+      scholar: Object.keys(nextStats.cats || {}).length >= 10,
+      legend: score >= 10000,
+    };
+    const badges = { ...(stats.badges || {}) };
+    const fresh = [];
+    ACHIEVEMENTS.forEach(a => {
+      if (earned[a.id] && !badges[a.id]) { badges[a.id] = todayKey(); fresh.push(a); }
+    });
+
+    setStats({ ...nextStats, badges });
+    if (fresh.length) {
+      setNewBadges(fresh);
+      showToast(fresh[0]);
+    }
+  }, [screen]);
 
   const modeBoard = boards[mode] || [];
   const qualifiesForBoard = score > 0 && (modeBoard.length < 5 || score > modeBoard[modeBoard.length - 1].score);
@@ -1123,15 +1705,9 @@ function App() {
     play('click');
   };
 
-  const resetLeaderboard = () => {
-    setBoards(prev => ({ ...prev, [boardTab]: DEFAULT_BOARDS[boardTab] }));
-    play('click');
-  };
-
   const shareResult = async () => {
-    const total = mode === 'classic' ? activeQuestions.length : answeredCount;
-    const modeName = (MODES.find(m => m.id === mode) || MODES[0]).name;
-    const text = `I scored ${score} (${correctCount}/${total} correct) on the Manchester United Pub Quiz (${modeName} mode)! 🔴⚪ Can you beat me?`;
+    const total = mode === 'classic' || mode === 'daily' ? items.length : answeredCount;
+    const text = `I scored ${score} (${correctCount}/${total} correct) on the Manchester United Pub Quiz — ${modeName(mode)} mode! 🔴⚪ Can you beat that?`;
     play('click');
     try {
       if (navigator.share) {
@@ -1143,281 +1719,392 @@ function App() {
       } else {
         setShareMsg(text);
       }
-    } catch (e) {
-      /* user cancelled the share sheet */
-    }
+    } catch (e) { /* share sheet dismissed */ }
   };
 
-  // Keyboard support: 1-N to answer; Enter / Space / arrow / N to advance
+  // --- Keyboard support ---
   useEffect(() => {
     if (screen !== 'quiz') return;
     const onKey = (e) => {
-      const q = activeQuestions[currentIndex];
+      const q = items[currentIndex];
       if (!q) return;
+      if (e.key === 'Escape') { quitQuiz(); return; }
       if (selectedAnswer === null) {
+        if (q.isTF) {
+          if (e.key.toLowerCase() === 't') handleAnswer(0);
+          if (e.key.toLowerCase() === 'f' && e.shiftKey) handleAnswer(1);
+        }
         const n = parseInt(e.key, 10);
         if (n >= 1 && n <= q.options.length && !hiddenOpts.includes(n - 1)) handleAnswer(n - 1);
-      } else if (mode !== 'blitz') { // blitz auto-advances
+      } else if (mode !== 'blitz' && mode !== 'truefalse' && mode !== 'penalty') {
         if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight' || e.key.toLowerCase() === 'n') {
           e.preventDefault();
-          if (mode === 'sudden' && !isAnswerCorrect) finishQuiz();
+          if (roundOver || currentIndex === items.length - 1) finishQuiz();
           else goToNextQuestion();
         }
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [screen, selectedAnswer, isAnswerCorrect, mode, currentIndex, activeQuestions, timeLeft, streak, settings.timer, goToNextQuestion, hiddenOpts]);
+  }, [screen, selectedAnswer, mode, currentIndex, items, hiddenOpts, roundOver, goToNextQuestion, finishQuiz, streak, timeLeft]);
 
-  // F toggles fullscreen anywhere (except while typing a name)
   useEffect(() => {
     const onKey = (e) => {
-      if (e.key.toLowerCase() === 'f' && !e.repeat && e.target.tagName !== 'INPUT') toggleFullscreen();
+      if (e.key.toLowerCase() === 'f' && !e.repeat && !e.shiftKey && e.target.tagName !== 'INPUT') toggleFullscreen();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [toggleFullscreen]);
 
-  const renderMenu = () => (
-    <div className="relative z-10 flex flex-col items-center justify-center min-h-screen p-4 space-y-6">
-      <Logo />
-      <div className="bg-red-950/80 backdrop-blur-md border border-red-800/50 rounded-full px-6 py-3 flex items-center gap-3 text-yellow-500 text-sm md:text-base font-bold tracking-widest shadow-[0_0_15px_rgba(220,38,38,0.4)]">
-        <FlameIcon size={20} className="text-red-500 animate-pulse" />
-        {QUESTION_BANK.length} QUESTIONS • {MODES.length} MODES
-      </div>
-      {stats.plays > 0 && (
-        <div className="flex gap-8 text-center bg-black/50 backdrop-blur-md border border-red-900/40 rounded-2xl px-8 py-3">
-          <div>
-            <div className="text-xl font-black text-white">{stats.plays}</div>
-            <div className="text-[10px] text-gray-400 uppercase tracking-widest">Games</div>
+  // ============================ SCREENS ============================
+
+  const renderMenu = () => {
+    const accuracy = stats.answered ? Math.round((stats.correct / stats.answered) * 100) : 0;
+    const badgeCount = Object.keys(stats.badges || {}).length;
+    return (
+      <div className="screen items-center">
+        <div className="flex-1 min-h-0 w-full max-w-sm mx-auto flex flex-col items-center justify-center gap-[1.6vh] scroll-y">
+          <Logo />
+
+          <div className="card-flat px-4 py-1.5 flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest accent-text">
+            <FlameIcon size={14} /> {QUESTION_BANK.length} questions · {MODES.length} modes
           </div>
-          <div>
-            <div className="text-xl font-black text-white">{stats.answered ? Math.round((stats.correct / stats.answered) * 100) : 0}%</div>
-            <div className="text-[10px] text-gray-400 uppercase tracking-widest">Accuracy</div>
-          </div>
-          <div>
-            <div className="text-xl font-black text-yellow-500">{Math.max(0, ...Object.values(stats.best || {}))}</div>
-            <div className="text-[10px] text-gray-400 uppercase tracking-widest">Best Score</div>
+
+          {stats.plays > 0 && (
+            <div className="card-flat w-full flex justify-center items-center py-2">
+              <StatBlock value={stats.plays} label="Games" />
+              <StatBlock value={`${accuracy}%`} label="Accuracy" />
+              <StatBlock value={Math.max(0, ...Object.values(stats.best || { a: 0 }))} label="Best" tint="var(--gold)" />
+              <StatBlock value={`${badgeCount}/${ACHIEVEMENTS.length}`} label="Badges" />
+            </div>
+          )}
+
+          <div className="w-full flex flex-col gap-[1.1vh]">
+            <ActionButton onClick={() => { unlock(); play('click'); setScreen('setup'); }} icon={PlayIcon}>Play</ActionButton>
+            <button
+              onClick={() => { unlock(); play('click'); beginQuiz('daily'); }}
+              className="btn btn-gold w-full justify-between"
+              style={{ fontSize: 'clamp(.8rem, 1.7vh, 1rem)' }}
+            >
+              <span className="flex items-center gap-2"><CalendarIcon size={18} /> Daily Challenge</span>
+              <span className="text-[10px] tracking-normal normal-case opacity-80">
+                {dailyDoneToday ? `Done · ${daily.correct}/${DAILY_LENGTH}` : 'New today'}
+              </span>
+            </button>
+            <div className="grid grid-cols-2 gap-[1.1vh]">
+              <button onClick={() => { play('click'); setBoardTab(mode); setScreen('leaderboard'); }} className="btn btn-ghost" style={{ fontSize: 'clamp(.7rem, 1.5vh, .85rem)' }}>
+                <TrophyIcon size={16} /> Leaders
+              </button>
+              <button onClick={() => { play('click'); setScreen('trophies'); }} className="btn btn-ghost" style={{ fontSize: 'clamp(.7rem, 1.5vh, .85rem)' }}>
+                <AwardIcon size={16} /> Trophies
+              </button>
+            </div>
+            <button onClick={() => { play('click'); setScreen('settings'); }} className="btn btn-ghost w-full" style={{ fontSize: 'clamp(.7rem, 1.5vh, .85rem)' }}>
+              <SettingsIcon size={16} /> Settings & Themes
+            </button>
           </div>
         </div>
-      )}
-      <div className="flex flex-col gap-5 mt-6">
-        <ActionButton onClick={() => { unlock(); setScreen('setup'); }} variant="red" icon={PlayIcon}>PLAY NOW</ActionButton>
-        <ActionButton onClick={() => { setBoardTab(mode); setScreen('leaderboard'); }} variant="gold" icon={TrophyIcon}>LEADERBOARD</ActionButton>
-        <ActionButton onClick={() => setScreen('settings')} variant="dark" icon={SettingsIcon}>SETTINGS</ActionButton>
       </div>
-    </div>
-  );
+    );
+  };
 
   const renderSetup = () => (
-    <div className="relative z-10 flex flex-col items-center justify-start min-h-screen p-4 md:p-8 pt-12 max-w-2xl mx-auto w-full">
-      <h2 className="text-3xl md:text-4xl font-black text-white mb-8 tracking-widest uppercase">Match Setup</h2>
+    <div className="screen">
+      <BackButton onClick={() => { play('click'); setScreen('menu'); }} />
+      <div className="no-shrink screen-pad-top" />
+      <ScreenTitle icon={PlayIcon}>Match Setup</ScreenTitle>
 
-      <div className="w-full bg-black/60 backdrop-blur-md border border-red-900/50 rounded-3xl p-6 mb-6 shadow-2xl">
-        <p className="text-yellow-500 font-bold uppercase tracking-widest text-sm mb-4">Game Mode</p>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {MODES.map(m => (
-            <button
-              key={m.id}
-              onClick={() => { setMode(m.id); play('click'); }}
-              className={`text-left p-4 rounded-2xl border transition-all duration-150 ${
-                mode === m.id
-                  ? 'bg-gradient-to-b from-red-700/80 to-red-950/80 border-red-500 shadow-[0_0_18px_rgba(220,38,38,0.5)]'
-                  : 'bg-black/50 border-red-900/40 hover:border-red-600/60'
-              }`}
-            >
-              <span className="flex items-center gap-2 font-black uppercase tracking-wider text-white">
-                {m.id === 'classic' && <PlayIcon size={18} className="text-yellow-500" />}
-                {m.id === 'sudden' && <FlameIcon size={18} className="text-orange-500" />}
-                {m.id === 'blitz' && <ClockIcon size={18} className="text-sky-400" />}
-                {m.name}
-              </span>
-              <span className="block text-xs text-gray-300 mt-1 leading-snug">{m.tagline}</span>
-            </button>
-          ))}
-        </div>
-        <p className="text-gray-400 text-xs mt-3 leading-relaxed">{(MODES.find(m => m.id === mode) || MODES[0]).desc}</p>
-      </div>
-
-      <div className="w-full bg-black/60 backdrop-blur-md border border-red-900/50 rounded-3xl p-6 mb-6 shadow-2xl">
-        <p className="text-yellow-500 font-bold uppercase tracking-widest text-sm mb-4">Category</p>
-        <div className="flex flex-wrap gap-2">
-          {CATEGORIES.map(c => (
-            <Chip key={c} active={category === c} onClick={() => { setCategory(c); play('click'); }}>{c}</Chip>
-          ))}
-        </div>
-      </div>
-
-      <div className="w-full bg-black/60 backdrop-blur-md border border-red-900/50 rounded-3xl p-6 mb-6 shadow-2xl">
-        <p className="text-yellow-500 font-bold uppercase tracking-widest text-sm mb-4">Difficulty</p>
-        <div className="flex flex-wrap gap-2">
-          {DIFFICULTIES.map(d => (
-            <Chip key={d} active={difficulty === d} onClick={() => { setDifficulty(d); play('click'); }}>{d}</Chip>
-          ))}
-        </div>
-      </div>
-
-      {mode === 'classic' && (
-        <div className="w-full bg-black/60 backdrop-blur-md border border-red-900/50 rounded-3xl p-6 mb-6 shadow-2xl">
-          <p className="text-yellow-500 font-bold uppercase tracking-widest text-sm mb-4">Number of Questions</p>
-          <div className="flex flex-wrap gap-2">
-            {LENGTHS.map(l => (
-              <Chip key={l} active={quizLength === l} onClick={() => { setQuizLength(l); play('click'); }}>{l}</Chip>
-            ))}
+      <div className="flex-1 min-h-0 scroll-y pr-1 space-y-3">
+        <div className="card p-4">
+          <p className="accent-text font-bold uppercase tracking-widest text-xs mb-3">Game Mode</p>
+          <div className="grid grid-cols-2 gap-2">
+            {MODES.map(m => {
+              const ModeIcon = m.icon;
+              const active = mode === m.id;
+              return (
+                <button
+                  key={m.id}
+                  onClick={() => { setMode(m.id); play('click'); }}
+                  className="text-left p-3 rounded-xl border transition-all"
+                  style={{
+                    borderColor: active ? m.accent : 'var(--line)',
+                    background: active ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.4)',
+                    boxShadow: active ? `0 0 16px ${m.accent}44` : 'none',
+                  }}
+                >
+                  <span className="flex items-center gap-2 font-black uppercase tracking-wide text-white text-xs">
+                    <ModeIcon size={16} style={{ color: m.accent }} /> {m.name}
+                  </span>
+                  <span className="block text-[11px] muted-text mt-1 leading-snug">{m.tagline}</span>
+                </button>
+              );
+            })}
           </div>
+          <p className="muted-text text-xs mt-3 leading-relaxed">{modeCfg.desc}</p>
         </div>
-      )}
 
-      <p className="text-gray-400 text-sm mb-6">
-        {availableCount} question{availableCount === 1 ? '' : 's'} match your filters
-        {mode === 'classic' && availableCount < quizLength ? ` — you'll get ${availableCount}.` : '.'}
-      </p>
+        {mode === 'daily' ? (
+          <div className="card p-4 text-center">
+            <p className="text-white font-bold">Today's ten are already picked.</p>
+            <p className="muted-text text-sm mt-1">
+              Categories and length are fixed so everyone plays the same set.
+              {dailyDoneToday ? ` You've already logged ${daily.correct}/${DAILY_LENGTH} today — replays won't overwrite it.` : ''}
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className="card p-4">
+              <p className="accent-text font-bold uppercase tracking-widest text-xs mb-3">Category</p>
+              <div className="flex flex-wrap gap-2">
+                {CATEGORIES.map(c => (
+                  <Chip key={c} active={category === c} onClick={() => { setCategory(c); play('click'); }}>{c}</Chip>
+                ))}
+              </div>
+            </div>
 
-      <div className="flex flex-col gap-4 w-full items-center">
-        <ActionButton onClick={beginQuiz} variant="red" icon={PlayIcon} className={availableCount === 0 ? 'opacity-40 pointer-events-none' : ''}>KICK OFF</ActionButton>
-        <ActionButton onClick={() => setScreen('menu')} variant="dark" icon={ArrowLeftIcon}>BACK</ActionButton>
+            <div className="card p-4">
+              <p className="accent-text font-bold uppercase tracking-widest text-xs mb-3">Difficulty</p>
+              <div className="flex flex-wrap gap-2">
+                {DIFFICULTIES.map(d => (
+                  <Chip key={d} active={difficulty === d} onClick={() => { setDifficulty(d); play('click'); }}>{d}</Chip>
+                ))}
+              </div>
+            </div>
+
+            {modeCfg.fixedLength && (
+              <div className="card p-4">
+                <p className="accent-text font-bold uppercase tracking-widest text-xs mb-3">Number of Questions</p>
+                <div className="flex flex-wrap gap-2">
+                  {LENGTHS.map(l => (
+                    <Chip key={l} active={quizLength === l} onClick={() => { setQuizLength(l); play('click'); }}>{l}</Chip>
+                  ))}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      <div className="no-shrink pt-3">
+        {mode !== 'daily' && (
+          <p className="muted-text text-xs text-center mb-2">
+            {availableCount} question{availableCount === 1 ? '' : 's'} match your filters
+            {modeCfg.fixedLength && availableCount < quizLength ? ` — you'll get ${availableCount}.` : '.'}
+          </p>
+        )}
+        <ActionButton onClick={() => beginQuiz()} icon={PlayIcon} disabled={mode !== 'daily' && availableCount === 0}>
+          Kick Off
+        </ActionButton>
       </div>
     </div>
   );
 
   const renderQuiz = () => {
-    const question = activeQuestions[currentIndex];
-    const isTimeout = selectedAnswer === -1;
+    const question = items[currentIndex];
+    if (!question) return null;
     const answered = selectedAnswer !== null;
-    const isLast = currentIndex === activeQuestions.length - 1;
-    const runOver = mode === 'sudden' && answered && !isAnswerCorrect; // Sudden Death: one mistake ends it
-    const diffColor = question?.diff === 'Easy' ? 'bg-green-900/70 text-green-300 border-green-700/50'
-      : question?.diff === 'Hard' ? 'bg-red-900/70 text-red-300 border-red-700/50'
-      : 'bg-yellow-900/70 text-yellow-300 border-yellow-700/50';
+    const isTimeout = selectedAnswer === -1;
+    const isLast = currentIndex === items.length - 1;
+    const endsRound = roundOver || isLast;
+    const autoAdvance = mode === 'blitz' || mode === 'truefalse' || mode === 'penalty';
+    const diffStyle = question.diff === 'Easy'
+      ? { background: 'rgba(20,83,45,.6)', color: '#86efac', borderColor: 'rgba(22,163,74,.5)' }
+      : question.diff === 'Hard'
+        ? { background: 'rgba(127,29,29,.6)', color: '#fca5a5', borderColor: 'rgba(220,38,38,.5)' }
+        : { background: 'rgba(113,63,18,.6)', color: '#fde047', borderColor: 'rgba(202,138,4,.5)' };
+    const timerPct = mode === 'blitz'
+      ? (blitzLeft / BLITZ_SECONDS) * 100
+      : (timeLeft / timerSeconds) * 100;
+    const timerLow = mode === 'blitz' ? blitzLeft <= 10 : timeLeft < 5;
 
     return (
-      <div className="relative z-10 flex flex-col items-center justify-start min-h-screen p-4 md:p-8 max-w-4xl mx-auto w-full pt-12 pb-12">
-        <div className="flex justify-between items-center w-full mb-4 text-yellow-500 font-bold tracking-widest text-lg">
-          <div className="flex items-center gap-3">
+      <div className={`screen quiz ${answered ? 'answered' : ''} ${question.isTF ? 'tf' : ''}`}>
+        {/* Header */}
+        <div className="quiz-head text-xs font-bold uppercase tracking-wider">
+          <div className="flex items-center gap-2 min-w-0">
             <button
               onClick={quitQuiz}
-              className={`flex items-center gap-1 text-xs font-bold uppercase tracking-wider rounded-full px-3 py-1.5 border transition-all ${
-                quitArmed
-                  ? 'bg-red-700 text-white border-red-400 animate-pulse'
-                  : 'bg-black/40 text-gray-400 border-red-900/40 hover:text-white hover:border-red-600/60'
-              }`}
+              className="flex items-center gap-1 rounded-full px-2.5 py-1 border transition-all shrink-0"
+              style={quitArmed
+                ? { background: 'var(--accent)', color: 'var(--accent-ink)', borderColor: 'var(--accent-edge)' }
+                : { background: 'rgba(0,0,0,.4)', color: 'var(--muted)', borderColor: 'var(--line)' }}
             >
-              <XIcon size={13} /> {quitArmed ? 'Sure?' : 'Quit'}
+              <XIcon size={12} /> {quitArmed ? 'Sure?' : 'Quit'}
             </button>
-            {mode === 'classic' && <>Q: {currentIndex + 1} / {activeQuestions.length}</>}
-            {mode === 'sudden' && <span className="flex items-center gap-2"><FlameIcon size={20} className="text-orange-500" /> Q: {currentIndex + 1}</span>}
-            {mode === 'blitz' && <span className={`flex items-center gap-2 ${blitzLeft <= 10 ? 'text-red-500 animate-pulse' : 'text-sky-400'}`}><ClockIcon size={22} /> {blitzLeft}s</span>}
-          </div>
-          <div className="flex items-center gap-4">
-            {mode !== 'blitz' && (
+            {fsSupported && (
               <button
-                onClick={activateFifty}
-                disabled={fiftyUsed || answered}
-                title="Remove two wrong answers (once per round)"
-                className={`px-3 py-1 rounded-full text-sm font-black border transition-all ${
-                  fiftyUsed
-                    ? 'bg-black/30 text-gray-600 border-gray-800 line-through'
-                    : 'bg-gradient-to-b from-yellow-300 to-yellow-600 text-yellow-950 border-yellow-800 hover:scale-105 shadow-[0_0_10px_rgba(202,138,4,0.5)]'
-                }`}
+                onClick={() => { toggleFullscreen(); play('click'); }}
+                aria-label={isFullscreen ? 'Exit full screen' : 'Enter full screen'}
+                className="rounded-full p-1.5 border shrink-0"
+                style={{ background: 'rgba(0,0,0,.4)', color: 'var(--muted)', borderColor: 'var(--line)' }}
               >
-                50:50
+                {isFullscreen ? <MinimizeIcon size={13} /> : <MaximizeIcon size={13} />}
               </button>
             )}
-            {streak >= 2 && (
-              <span className="flex items-center gap-1 text-orange-400 animate-pulse">
-                <FlameIcon size={20} /> x{streak}
-              </span>
+            <span className="accent-text truncate">
+              {(mode === 'classic' || mode === 'daily') && `Q ${currentIndex + 1}/${items.length}`}
+              {mode === 'truefalse' && `Call ${currentIndex + 1}/${items.length}`}
+              {mode === 'sudden' && <span className="flex items-center gap-1"><FlameIcon size={14} /> Run {correctCount}</span>}
+              {mode === 'lives' && (
+                <span className="flex items-center gap-1">
+                  {[0, 1, 2].map(i => (
+                    <HeartIcon key={i} size={14} style={{ opacity: i < lives ? 1 : .25, color: '#ef4444' }} />
+                  ))}
+                </span>
+              )}
+              {mode === 'blitz' && <span style={{ color: timerLow ? '#ef4444' : '#38bdf8' }}>{blitzLeft}s</span>}
+              {mode === 'penalty' && `Pen ${Math.min(pen.you.length + 1, 99)}`}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {lifelinesAllowed && !answered && (
+              <>
+                <button onClick={activateFifty} disabled={fiftyUsed}
+                  title="Remove two wrong answers (once a round)"
+                  className="rounded-full px-2 py-1 border text-[10px] font-black"
+                  style={fiftyUsed
+                    ? { background: 'rgba(0,0,0,.3)', color: '#4b5563', borderColor: 'var(--line)', textDecoration: 'line-through' }
+                    : { background: 'linear-gradient(180deg, var(--gold), var(--gold-2))', color: 'var(--gold-ink, #3b2f04)', borderColor: 'var(--gold-2)' }}>
+                  50:50
+                </button>
+                <button onClick={askTheCrowd} disabled={crowdUsed}
+                  title="Ask the Stretford End (once a round)"
+                  className="rounded-full px-2 py-1 border flex items-center"
+                  style={crowdUsed
+                    ? { background: 'rgba(0,0,0,.3)', color: '#4b5563', borderColor: 'var(--line)' }
+                    : { background: 'linear-gradient(180deg, var(--gold), var(--gold-2))', color: 'var(--gold-ink, #3b2f04)', borderColor: 'var(--gold-2)' }}>
+                  <UsersIcon size={13} />
+                </button>
+              </>
             )}
-            <span className="relative">
-              SCORE: {score}
+            {streak >= 2 && (
+              <span className="flex items-center gap-0.5 text-orange-400"><FlameIcon size={14} />x{streak}</span>
+            )}
+            <span className="relative accent-text">
+              {score}
               {lastGain > 0 && answered && (
-                <span key={`${currentIndex}-${lastGain}`} className="score-float absolute -top-5 right-0 text-green-400 font-black text-base">+{lastGain}</span>
+                <span key={`${currentIndex}-${lastGain}`} className="score-float absolute -top-4 right-0 text-green-400 font-black">+{lastGain}</span>
               )}
             </span>
           </div>
         </div>
 
-        {mode === 'blitz' ? (
-          <div className="w-full bg-sky-950 h-3 rounded-full mb-8 overflow-hidden border border-sky-900">
-            <div
-              className={`h-full rounded-full transition-all duration-1000 ease-linear ${blitzLeft <= 10 ? 'bg-red-500' : 'bg-sky-400'}`}
-              style={{ width: `${(blitzLeft / BLITZ_SECONDS) * 100}%` }}
-            ></div>
+        {/* Timer */}
+        {(mode === 'blitz' || settings.timer) ? (
+          <div className="timer-track">
+            <div className="timer-fill" style={{ width: `${Math.max(0, timerPct)}%`, background: timerLow ? '#ef4444' : 'var(--gold)' }} />
           </div>
-        ) : settings.timer ? (
-          <div className="w-full bg-red-950 h-3 rounded-full mb-8 overflow-hidden border border-red-900">
-            <div
-              className={`h-full rounded-full transition-all duration-1000 ease-linear ${timeLeft < 5 ? 'bg-red-500' : 'bg-yellow-500'}`}
-              style={{ width: `${(timeLeft / TIMER_SECONDS) * 100}%` }}
-            ></div>
-          </div>
-        ) : <div className="mb-8" />}
+        ) : <div className="no-shrink" style={{ height: '2px' }} />}
 
-        <div key={currentIndex} className="q-anim bg-black/60 backdrop-blur-md border border-red-900/50 p-6 md:p-10 rounded-3xl w-full mb-6 shadow-[0_0_30px_rgba(0,0,0,0.8)] min-h-[150px] flex flex-col items-center justify-center text-center">
-          <div className="flex gap-2 mb-4">
-            <span className="px-3 py-1 rounded-full text-xs font-bold tracking-wider uppercase border bg-black/60 text-gray-300 border-red-900/50">{question?.cat}</span>
-            <span className={`px-3 py-1 rounded-full text-xs font-bold tracking-wider uppercase border ${diffColor}`}>{question?.diff}</span>
+        {/* Penalty scoreboard */}
+        {mode === 'penalty' && (
+          <div className="no-shrink card-flat px-3 py-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider">
+            <div className="flex flex-col gap-1">
+              <div className="pen-row"><span className="w-10 accent-text">You</span>
+                {Array.from({ length: Math.max(PEN_ROUNDS, pen.you.length) }).map((_, i) => (
+                  <span key={i} className={`pen-dot ${pen.you[i] === true ? 'goal' : pen.you[i] === false ? 'miss' : ''}`} />
+                ))}
+              </div>
+              <div className="pen-row"><span className="w-10 muted-text">Them</span>
+                {Array.from({ length: Math.max(PEN_ROUNDS, pen.cpu.length) }).map((_, i) => (
+                  <span key={i} className={`pen-dot ${pen.cpu[i] === true ? 'goal' : pen.cpu[i] === false ? 'miss' : ''}`} />
+                ))}
+              </div>
+            </div>
+            <div className="text-right">
+              <div className="text-white font-black text-lg leading-none">
+                {pen.you.filter(Boolean).length} – {pen.cpu.filter(Boolean).length}
+              </div>
+              {pen.msg && <div className="text-[10px] accent-text mt-1 normal-case tracking-normal">{pen.msg}</div>}
+            </div>
           </div>
-          <h2 className="text-xl md:text-2xl lg:text-3xl font-bold text-white leading-relaxed">
-            {question?.question}
-          </h2>
+        )}
+
+        {/* Question */}
+        <div key={currentIndex} className="q-card card q-anim">
+          <div className="flex gap-2 mb-2 flex-wrap">
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase border"
+                  style={{ background: 'rgba(0,0,0,.5)', color: '#d1d5db', borderColor: 'var(--line)' }}>
+              {question.cat}
+            </span>
+            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase border" style={diffStyle}>
+              {question.diff}
+            </span>
+          </div>
+          <p className="q-text">{question.question}</p>
         </div>
 
-        <div key={`opts-${currentIndex}`} className="grid grid-cols-1 md:grid-cols-2 gap-4 w-full">
-          {question?.options.map((opt, idx) => {
+        {question.isTF && (
+          <div key={`claim-${currentIndex}`} className="claim-card card pop-anim">
+            <p className="text-[10px] uppercase tracking-[0.2em] muted-text">The answer on trial</p>
+            <p className="q-claim">{question.claim}</p>
+            <p className="text-[11px] muted-text">Right or wrong?</p>
+          </div>
+        )}
+
+        {/* Options */}
+        <div key={`opts-${currentIndex}`} className={`opts ${question.options.length === 2 ? 'opts-2' : ''}`}>
+          {question.options.map((opt, idx) => {
             const isHidden = !answered && hiddenOpts.includes(idx);
-            let btnState = "bg-gradient-to-b from-gray-800 to-gray-900 border-gray-700 text-gray-200 hover:from-gray-700";
-            let extraAnim = "opt-anim";
-            if (isHidden) {
-              btnState = "bg-gray-900 border-gray-950 text-gray-700 opacity-25 line-through";
-            }
+            let cls = '';
+            let anim = answered ? '' : 'opt-anim';
+            if (isHidden) cls = 'opt-hidden';
             if (answered) {
-              extraAnim = "";
-              if (idx === question.correct) {
-                btnState = "bg-gradient-to-b from-green-600 to-green-800 border-green-900 text-white shadow-[0_0_20px_rgba(22,163,74,0.6)]";
-              } else if (idx === selectedAnswer) {
-                btnState = "bg-gradient-to-b from-red-600 to-red-800 border-red-950 text-white opacity-80";
-                extraAnim = "shake-anim";
-              } else {
-                btnState = "bg-gray-900 border-gray-950 text-gray-600 opacity-50";
-              }
+              if (idx === question.correct) cls = 'opt-right';
+              else if (idx === selectedAnswer) { cls = 'opt-wrong'; anim = 'shake-anim'; }
+              else cls = 'opt-dim';
             }
             return (
               <button
                 key={idx}
                 disabled={answered || isHidden}
                 onClick={() => handleAnswer(idx)}
-                style={!answered ? { animationDelay: `${idx * 60}ms` } : undefined}
-                className={`relative py-5 px-6 rounded-2xl border-b-4 font-bold text-base md:text-lg transition-all duration-200 active:translate-y-1 active:border-b-0 flex items-center justify-center text-center gap-3 ${extraAnim} ${btnState}`}
+                style={!answered ? { animationDelay: `${idx * 55}ms` } : undefined}
+                className={`opt ${cls} ${anim} ${question.isTF ? 'opt-tf' : ''}`}
               >
-                <span className="hidden md:flex items-center justify-center w-7 h-7 rounded-md bg-black/40 text-sm text-gray-400 shrink-0">{idx + 1}</span>
-                <span>{opt}</span>
+                {!question.isTF && <span className="opt-key">{idx + 1}</span>}
+                <span className="opt-label">{opt}</span>
+                {crowd && !answered && crowd[idx] !== undefined && !isHidden && (
+                  <span className="opt-pct">{crowd[idx]}%</span>
+                )}
               </button>
             );
           })}
         </div>
 
-        {/* Feedback + explanation (Blitz auto-advances, so keep it minimal there) */}
+        {/* Verdict + explanation, sharing the same viewport */}
         {answered && (
-          <div className="w-full mt-6 flex flex-col items-center gap-4">
-            <div className={`pop-anim font-black text-2xl tracking-widest uppercase flex items-center gap-2 ${isAnswerCorrect ? 'text-green-400' : 'text-red-500'}`}>
-              {isAnswerCorrect ? (<><CheckIcon size={28} /> Correct! +{lastGain}</>) : isTimeout ? (<>Time's Up!</>) : runOver ? (<><FlameIcon size={28} /> Run Over!</>) : (<><XIcon size={28} /> Wrong!</>)}
+          <div className="feedback">
+            <div className={`pop-anim font-black uppercase tracking-widest flex items-center justify-center gap-2 no-shrink ${isAnswerCorrect ? 'text-green-400' : 'text-red-400'}`}
+                 style={{ fontSize: 'clamp(.9rem, 2vh, 1.3rem)' }}>
+              {isAnswerCorrect
+                ? <><CheckIcon size={20} /> Correct! +{lastGain}</>
+                : isTimeout ? <>Time's up!</>
+                  : roundOver ? <><FlameIcon size={20} /> Run over!</>
+                    : <><XIcon size={20} /> Wrong!</>}
             </div>
-            {mode !== 'blitz' && question?.explain && (
-              <div className="pop-anim w-full bg-black/50 border border-yellow-700/40 rounded-2xl p-5 text-center">
+
+            {!autoAdvance && question.explain && (
+              <div className="feedback-body card-flat px-4 py-2 text-center">
                 {!isAnswerCorrect && (
-                  <p className="text-green-400 font-bold mb-1">Answer: {question.options[question.correct]}</p>
+                  <p className="text-green-400 font-bold text-sm">Answer: {question.options[question.correct]}</p>
                 )}
-                <p className="text-gray-200 leading-relaxed">{question.explain}</p>
+                <p className="text-gray-200 leading-snug" style={{ fontSize: 'clamp(.75rem, 1.5vh, .95rem)' }}>{question.explain}</p>
               </div>
             )}
-            {mode !== 'blitz' && (
+            {question.isTF && !isAnswerCorrect && (
+              <p className="text-center text-sm text-green-400 font-bold no-shrink">Actually: {question.realAnswer}</p>
+            )}
+
+            {!autoAdvance && (
               <ActionButton
-                onClick={() => { if (runOver || (mode === 'sudden' && isTimeout)) finishQuiz(); else goToNextQuestion(); }}
-                variant={(isLast || runOver) ? 'gold' : 'red'}
-                icon={(isLast || runOver) ? TrophyIcon : ArrowRightIcon}
+                onClick={() => { if (endsRound) finishQuiz(); else goToNextQuestion(); }}
+                variant={endsRound ? 'gold' : 'accent'}
+                icon={endsRound ? TrophyIcon : ArrowRightIcon}
+                className="no-shrink"
               >
-                {(isLast || runOver) ? 'SEE RESULTS' : 'NEXT'}
+                {endsRound ? 'See Results' : 'Next'}
               </ActionButton>
             )}
           </div>
@@ -1427,200 +2114,344 @@ function App() {
   };
 
   const renderResult = () => {
-    const total = mode === 'classic' ? activeQuestions.length : answeredCount;
-    const pct = total ? Math.round((correctCount / total) * 100) : 0;
-    const modeName = (MODES.find(m => m.id === mode) || MODES[0]).name;
+    const total = mode === 'classic' || mode === 'daily' || mode === 'truefalse' ? items.length : answeredCount;
+    const pct = answeredCount ? Math.round((correctCount / answeredCount) * 100) : 0;
+    const yourGoals = pen.you.filter(Boolean).length;
+    const cpuGoals = pen.cpu.filter(Boolean).length;
+    const wonShootout = yourGoals > cpuGoals;
+
     let verdict = "Keep practising, Red!";
-    if (mode === 'sudden') {
+    if (mode === 'penalty') {
+      verdict = wonShootout ? "You held your nerve — shootout won!" : "Heartbreak from twelve yards. Again?";
+    } else if (mode === 'sudden') {
       if (correctCount >= 25) verdict = "Immortal! That's a Sir Bobby-level run.";
       else if (correctCount >= 15) verdict = "Heroic run — the Stretford End salutes you!";
       else if (correctCount >= 8) verdict = "A solid shift before the tackle came in.";
       else if (correctCount >= 3) verdict = "Early bath — go again, Red!";
       else verdict = "Sent off in the warm-up. Have another go!";
+    } else if (mode === 'lives') {
+      if (answeredCount >= 30) verdict = "Unbreakable. Vidic would be proud.";
+      else if (answeredCount >= 20) verdict = "Three lives well spent — proper stamina.";
+      else if (answeredCount >= 10) verdict = "Decent shift, but the third one got you.";
+      else verdict = "Three quick howlers. Regroup and go again.";
     } else if (mode === 'blitz') {
       if (correctCount >= 25) verdict = "Counter-attacking machine — vintage United pace!";
       else if (correctCount >= 18) verdict = "Rapid! That's Yorke-and-Cole tempo.";
       else if (correctCount >= 10) verdict = "Good pace — one more sprint in you?";
       else verdict = "Slow build-up play. Quicker next time, Red!";
+    } else if (mode === 'truefalse') {
+      if (correctCount >= 18) verdict = "Ice-cold judgement. Barely a flicker of doubt.";
+      else if (correctCount >= 13) verdict = "Sharp calls — a proper quiz brain.";
+      else verdict = "Too many wrong calls. Trust the instinct next time.";
     } else {
       if (pct === 100) verdict = "Flawless — a true Old Trafford legend!";
       else if (pct >= 80) verdict = "Outstanding! Fergie would be proud.";
       else if (pct >= 60) verdict = "Solid performance, top-half finish.";
       else if (pct >= 40) verdict = "Mid-table — room to improve.";
     }
-    const celebrate = pct >= 70 && correctCount >= 3;
-    const ringCirc = 2 * Math.PI * 42; // r = 42
+
+    const celebrate = settings.motion !== false && ((mode === 'penalty' && wonShootout) || (pct >= 70 && correctCount >= 3));
+    const ringCirc = 2 * Math.PI * 42;
 
     return (
-      <div className="relative z-10 flex flex-col items-center justify-center min-h-screen p-4 text-center space-y-6 py-12">
+      <div className="screen">
         {celebrate && (
           <div aria-hidden="true">
-            {Array.from({ length: 40 }).map((_, i) => (
-              <div
-                key={i}
-                className="confetti-piece"
-                style={{
-                  left: `${(i * 47) % 100}%`,
-                  backgroundColor: ['#dc2626', '#fde047', '#ffffff', '#ca8a04'][i % 4],
-                  animationDuration: `${2.4 + (i % 5) * 0.45}s`,
-                  animationDelay: `${(i % 8) * 0.22}s`,
-                  borderRadius: i % 3 === 0 ? '50%' : '2px',
-                }}
-              ></div>
+            {Array.from({ length: 36 }).map((_, i) => (
+              <div key={i} className="confetti-piece" style={{
+                left: `${(i * 47) % 100}%`,
+                backgroundColor: ['var(--accent)', 'var(--gold)', '#ffffff', 'var(--gold-2)'][i % 4],
+                animationDuration: `${2.4 + (i % 5) * 0.45}s`,
+                animationDelay: `${(i % 8) * 0.22}s`,
+                borderRadius: i % 3 === 0 ? '50%' : '2px',
+              }}></div>
             ))}
           </div>
         )}
-        <img src="https://iili.io/CfNugZx.md.png" alt="United Road Logo" className="w-28 md:w-40 opacity-80" />
-        <div className="pop-anim bg-black/60 backdrop-blur-md border border-yellow-600/50 p-8 md:p-10 rounded-3xl flex flex-col items-center shadow-[0_0_40px_rgba(202,138,4,0.2)] w-full max-w-md">
-          <span className="px-4 py-1 rounded-full text-xs font-bold tracking-widest uppercase border border-red-700/60 bg-red-950/60 text-red-300 mb-4">{modeName} Mode</span>
-          <TrophyIcon size={56} className="text-yellow-500 mb-3 drop-shadow-[0_0_10px_rgba(202,138,4,0.8)]" />
-          <h2 className="text-3xl md:text-4xl font-black text-white mb-1 tracking-wider">FULL TIME!</h2>
-          <p className="text-gray-400 text-sm uppercase tracking-widest mb-6">Your Final Score</p>
-          <div className="text-6xl md:text-7xl font-black text-transparent bg-clip-text bg-gradient-to-b from-[#fde047] to-[#ca8a04]">
-            {score}
-          </div>
 
-          <div className="flex gap-6 mt-6 text-center items-center">
-            <div>
-              <div className="text-2xl font-black text-white">{correctCount}/{total}</div>
-              <div className="text-xs text-gray-400 uppercase tracking-widest">Correct</div>
-            </div>
-            <div className="relative w-24 h-24 flex items-center justify-center">
-              <svg className="absolute inset-0 -rotate-90" viewBox="0 0 96 96">
-                <circle cx="48" cy="48" r="42" fill="none" stroke="rgba(127,29,29,0.5)" strokeWidth="7" />
-                <circle
-                  cx="48" cy="48" r="42" fill="none"
-                  stroke={pct >= 70 ? '#22c55e' : pct >= 40 ? '#eab308' : '#dc2626'}
-                  strokeWidth="7" strokeLinecap="round"
-                  strokeDasharray={ringCirc}
-                  strokeDashoffset={ringCirc * (1 - pct / 100)}
-                  className="ring-anim"
-                />
-              </svg>
-              <div>
-                <div className="text-xl font-black text-white">{pct}%</div>
-                <div className="text-[9px] text-gray-400 uppercase tracking-widest">Accuracy</div>
+        <div className="flex-1 min-h-0 scroll-y flex flex-col items-center justify-center gap-3 text-center">
+          <div className="pop-anim card w-full p-5 flex flex-col items-center">
+            <span className="px-3 py-1 rounded-full text-[10px] font-bold tracking-widest uppercase border mb-3"
+                  style={{ borderColor: 'var(--line)', background: 'rgba(0,0,0,.4)', color: 'var(--gold)' }}>
+              {modeName(mode)}{mode === 'daily' ? ` · ${todayKey()}` : ''}
+            </span>
+
+            {mode === 'penalty' ? (
+              <>
+                <TargetIcon size={40} className="accent-text mb-2" />
+                <h2 className="text-white font-black tracking-wider" style={{ fontSize: 'clamp(1.4rem, 4vh, 2.2rem)' }}>
+                  {wonShootout ? 'SHOOTOUT WON!' : 'SHOOTOUT LOST'}
+                </h2>
+                <div className="font-black text-white my-2" style={{ fontSize: 'clamp(2rem, 7vh, 3.5rem)' }}>
+                  {yourGoals} – {cpuGoals}
+                </div>
+              </>
+            ) : (
+              <>
+                <TrophyIcon size={40} className="accent-text mb-2" style={{ color: 'var(--gold)' }} />
+                <h2 className="text-white font-black tracking-wider" style={{ fontSize: 'clamp(1.3rem, 3.6vh, 2rem)' }}>FULL TIME!</h2>
+                <p className="muted-text text-[10px] uppercase tracking-[0.2em] mb-2">Your final score</p>
+                <div className="font-black text-transparent bg-clip-text"
+                     style={{ backgroundImage: 'linear-gradient(180deg, var(--gold), var(--gold-2))', fontSize: 'clamp(2.4rem, 8vh, 4rem)' }}>
+                  {score}
+                </div>
+              </>
+            )}
+
+            <div className="flex gap-4 mt-3 items-center justify-center">
+              <StatBlock value={`${correctCount}/${total}`} label="Correct" />
+              <div className="relative w-20 h-20 flex items-center justify-center">
+                <svg className="absolute inset-0 -rotate-90" viewBox="0 0 96 96">
+                  <circle cx="48" cy="48" r="42" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="7" />
+                  <circle cx="48" cy="48" r="42" fill="none"
+                          stroke={pct >= 70 ? '#22c55e' : pct >= 40 ? '#eab308' : '#dc2626'}
+                          strokeWidth="7" strokeLinecap="round"
+                          strokeDasharray={ringCirc}
+                          strokeDashoffset={ringCirc * (1 - pct / 100)}
+                          className="ring-anim" />
+                </svg>
+                <div>
+                  <div className="text-lg font-black text-white leading-none">{pct}%</div>
+                  <div className="text-[8px] muted-text uppercase tracking-widest">Accuracy</div>
+                </div>
               </div>
+              <StatBlock value={maxStreak} label="Best streak" tint="#fb923c" />
             </div>
-            <div>
-              <div className="text-2xl font-black text-orange-400 flex items-center justify-center gap-1"><FlameIcon size={18} />{maxStreak}</div>
-              <div className="text-xs text-gray-400 uppercase tracking-widest">Best Streak</div>
-            </div>
-          </div>
 
-          <p className="text-yellow-500/90 font-bold mt-6 italic">{verdict}</p>
+            <p className="italic font-bold mt-3" style={{ color: 'var(--gold)', fontSize: 'clamp(.8rem, 1.8vh, 1rem)' }}>{verdict}</p>
 
-          {qualifiesForBoard && !savedThisRound && (
-            <div className="w-full mt-6 border-t border-red-900/40 pt-6">
-              <p className="text-white font-bold mb-3">🏆 New high score! Save it:</p>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  maxLength={16}
-                  value={playerName}
-                  onChange={(e) => setPlayerName(e.target.value)}
-                  placeholder="Your name"
-                  className="flex-1 bg-black/60 border border-red-900/60 rounded-lg px-4 py-3 text-white font-bold focus:outline-none focus:border-yellow-500"
-                />
-                <button onClick={saveScore} className="bg-gradient-to-b from-yellow-300 to-yellow-600 text-yellow-950 font-black px-5 rounded-lg border-b-4 border-yellow-800 active:translate-y-1 active:border-b-0">
-                  SAVE
-                </button>
+            {newBadges.length > 0 && (
+              <div className="w-full mt-3 pt-3 border-t" style={{ borderColor: 'var(--line)' }}>
+                <p className="text-[10px] uppercase tracking-[0.2em] accent-text font-bold mb-2">New trophies</p>
+                <div className="flex flex-wrap justify-center gap-2">
+                  {newBadges.map(b => (
+                    <span key={b.id} className="card-flat px-3 py-1 text-xs font-bold text-white flex items-center gap-2">
+                      <span>{b.icon}</span>{b.name}
+                    </span>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
-          {savedThisRound && (
-            <p className="text-green-400 font-bold mt-6 flex items-center gap-2"><CheckIcon size={20} /> Saved to the leaderboard!</p>
-          )}
+            )}
 
-          <button onClick={shareResult} className="mt-6 flex items-center gap-2 text-gray-300 hover:text-white font-bold uppercase tracking-widest text-sm transition-colors">
-            <ShareIcon size={18} /> Share your score
-          </button>
-          {shareMsg && <p className="text-green-400 text-sm mt-2">{shareMsg}</p>}
+            {qualifiesForBoard && !savedThisRound && (
+              <div className="w-full mt-3 pt-3 border-t" style={{ borderColor: 'var(--line)' }}>
+                <p className="text-white font-bold text-sm mb-2">🏆 New high score! Save it:</p>
+                <div className="flex gap-2">
+                  <input
+                    type="text" maxLength={16} value={playerName}
+                    onChange={(e) => setPlayerName(e.target.value)}
+                    placeholder="Your name"
+                    className="flex-1 min-w-0 bg-black/60 border rounded-lg px-3 py-2 text-white font-bold focus:outline-none"
+                    style={{ borderColor: 'var(--line)' }}
+                  />
+                  <button onClick={saveScore} className="btn btn-gold btn-sm">Save</button>
+                </div>
+              </div>
+            )}
+            {savedThisRound && (
+              <p className="text-green-400 font-bold mt-3 flex items-center gap-2 text-sm"><CheckIcon size={16} /> Saved to the leaderboard!</p>
+            )}
+
+            <button onClick={shareResult} className="mt-3 flex items-center gap-2 muted-text hover:text-white font-bold uppercase tracking-widest text-[11px]">
+              <ShareIcon size={14} /> Share your score
+            </button>
+            {shareMsg && <p className="text-green-400 text-xs mt-1">{shareMsg}</p>}
+          </div>
         </div>
 
-        <div className="flex flex-col gap-4 w-full items-center">
-          <ActionButton onClick={beginQuiz} variant="red" icon={PlayIcon}>PLAY AGAIN</ActionButton>
-          <ActionButton onClick={() => { setBoardTab(mode); setScreen('leaderboard'); }} variant="gold" icon={TrophyIcon}>LEADERBOARD</ActionButton>
-          <ActionButton onClick={() => setScreen('menu')} variant="dark" icon={ArrowLeftIcon}>MAIN MENU</ActionButton>
+        <div className="no-shrink pt-3 flex flex-col gap-2">
+          <ActionButton onClick={() => beginQuiz(mode)} icon={PlayIcon}>Play Again</ActionButton>
+          <div className="grid grid-cols-2 gap-2">
+            <button onClick={() => { play('click'); setBoardTab(mode); setScreen('leaderboard'); }} className="btn btn-ghost" style={{ fontSize: 'clamp(.7rem, 1.5vh, .85rem)' }}>
+              <TrophyIcon size={16} /> Leaders
+            </button>
+            <button onClick={() => { play('click'); setScreen('menu'); }} className="btn btn-ghost" style={{ fontSize: 'clamp(.7rem, 1.5vh, .85rem)' }}>
+              <ArrowLeftIcon size={16} /> Menu
+            </button>
+          </div>
         </div>
       </div>
     );
   };
 
   const renderLeaderboard = () => (
-    <div className="relative z-10 flex flex-col items-center justify-start min-h-screen p-4 md:p-8 pt-16 max-w-2xl mx-auto w-full">
-      <h2 className="text-4xl font-black text-white mb-8 flex items-center gap-3 tracking-widest uppercase">
-        <MedalIcon className="text-yellow-500" size={40} />
-        Leaderboard
-      </h2>
-      <div className="flex gap-2 mb-6">
+    <div className="screen">
+      <BackButton onClick={() => { play('click'); setScreen('menu'); }} />
+      <div className="no-shrink screen-pad-top" />
+      <ScreenTitle icon={MedalIcon}>Leaderboard</ScreenTitle>
+
+      <div className="no-shrink flex gap-2 mb-3 overflow-x-auto pb-1">
         {MODES.map(m => (
           <Chip key={m.id} active={boardTab === m.id} onClick={() => { setBoardTab(m.id); play('click'); }}>{m.name}</Chip>
         ))}
       </div>
-      <div className="w-full bg-black/60 backdrop-blur-md border border-red-900/50 rounded-3xl overflow-hidden mb-6 shadow-2xl">
-        {(boards[boardTab] || []).map((entry, idx) => (
-          <div key={idx} className={`flex justify-between items-center p-6 border-b border-red-900/30 last:border-0 ${idx === 0 ? 'bg-red-950/60' : ''}`}>
-            <div className="flex items-center gap-4">
-              <span className={`font-black text-2xl ${idx === 0 ? 'text-yellow-400 drop-shadow-[0_0_8px_rgba(250,204,21,0.8)]' : idx === 1 ? 'text-gray-300' : idx === 2 ? 'text-amber-700' : 'text-red-500'}`}>
-                #{idx + 1}
-              </span>
-              <span className="text-white font-bold text-xl">{entry.name}</span>
+
+      <div className="flex-1 min-h-0 scroll-y">
+        <div className="card overflow-hidden">
+          {(boards[boardTab] || []).map((entry, idx) => (
+            <div key={idx} className="flex justify-between items-center px-4 py-3 border-b last:border-0"
+                 style={{ borderColor: 'var(--line)', background: idx === 0 ? 'rgba(255,255,255,.05)' : 'transparent' }}>
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="font-black text-lg w-8"
+                      style={{ color: idx === 0 ? 'var(--gold)' : idx === 1 ? '#d1d5db' : idx === 2 ? '#b45309' : 'var(--muted)' }}>
+                  #{idx + 1}
+                </span>
+                <span className="text-white font-bold truncate">{entry.name}</span>
+              </div>
+              <span className="font-mono font-black text-lg" style={{ color: 'var(--gold)' }}>{entry.score}</span>
             </div>
-            <span className="text-yellow-500 font-mono font-black text-2xl">{entry.score}</span>
-          </div>
-        ))}
-        {(boards[boardTab] || []).length === 0 && (
-          <p className="p-6 text-gray-400 text-center">No scores yet — be the first!</p>
-        )}
+          ))}
+          {(boards[boardTab] || []).length === 0 && (
+            <p className="p-5 muted-text text-center">No scores yet — be the first!</p>
+          )}
+        </div>
+        <p className="muted-text text-xs text-center mt-3">
+          Your best in {modeName(boardTab)}: <span className="accent-text font-bold">{(stats.best || {})[boardTab] || 0}</span>
+        </p>
       </div>
-      <button onClick={resetLeaderboard} className="text-gray-500 hover:text-red-400 text-sm font-bold uppercase tracking-widest mb-8 transition-colors">
-        Reset This Leaderboard
-      </button>
-      <ActionButton onClick={() => setScreen('menu')} variant="dark" icon={ArrowLeftIcon}>BACK TO MENU</ActionButton>
+
+      <div className="no-shrink pt-3">
+        <button
+          onClick={() => { setBoards(prev => ({ ...prev, [boardTab]: DEFAULT_BOARDS[boardTab] })); play('click'); }}
+          className="btn btn-ghost w-full btn-sm">
+          Reset this leaderboard
+        </button>
+      </div>
     </div>
   );
 
-  const renderSettings = () => (
-    <div className="relative z-10 flex flex-col items-center justify-start min-h-screen p-4 md:p-8 pt-16 max-w-xl mx-auto w-full">
-      <h2 className="text-4xl font-black text-white mb-10 flex items-center gap-3 tracking-widest uppercase">
-        <SettingsIcon className="text-gray-400" size={40} />
-        Settings
-      </h2>
-      <div className="w-full space-y-6 mb-12">
-        <div className="bg-black/60 backdrop-blur-md border border-red-900/50 p-6 rounded-2xl flex justify-between items-center">
-          <div className="flex items-center gap-4">
-            <ClockIcon className="text-red-500" size={28} />
-            <span className="text-white font-bold text-xl">Quiz Timer</span>
-          </div>
-          <button onClick={() => { setSettings(s => ({ ...s, timer: !s.timer })); play('click'); }} className={`w-20 h-10 rounded-full p-1 transition-colors duration-300 ${settings.timer ? 'bg-green-600' : 'bg-gray-700'}`}>
-            <div className={`w-8 h-8 bg-white rounded-full transition-transform duration-300 ${settings.timer ? 'translate-x-10' : 'translate-x-0'}`}></div>
-          </button>
-        </div>
-        <div className="bg-black/60 backdrop-blur-md border border-red-900/50 p-6 rounded-2xl flex justify-between items-center">
-          <div className="flex items-center gap-4">
-            {settings.sound ? <Volume2Icon className="text-red-500" size={28} /> : <VolumeXIcon className="text-gray-500" size={28} />}
-            <span className="text-white font-bold text-xl">Sound Effects</span>
-          </div>
-          <button onClick={() => { unlock(); const next = !settings.sound; setSettings(s => ({ ...s, sound: next })); if (next) { soundRef.current = true; play('correct'); } }} className={`w-20 h-10 rounded-full p-1 transition-colors duration-300 ${settings.sound ? 'bg-green-600' : 'bg-gray-700'}`}>
-            <div className={`w-8 h-8 bg-white rounded-full transition-transform duration-300 ${settings.sound ? 'translate-x-10' : 'translate-x-0'}`}></div>
-          </button>
+  const renderTrophies = () => {
+    const badges = stats.badges || {};
+    const owned = Object.keys(badges).length;
+    return (
+      <div className="screen">
+        <BackButton onClick={() => { play('click'); setScreen('menu'); }} />
+        <div className="no-shrink screen-pad-top" />
+        <ScreenTitle icon={AwardIcon}>Trophy Room</ScreenTitle>
+        <p className="no-shrink text-center muted-text text-xs mb-3">
+          {owned} of {ACHIEVEMENTS.length} unlocked
+        </p>
+        <div className="flex-1 min-h-0 scroll-y grid grid-cols-2 gap-2 pr-1">
+          {ACHIEVEMENTS.map(a => {
+            const got = !!badges[a.id];
+            return (
+              <div key={a.id} className="card-flat p-3 flex gap-3 items-start"
+                   style={{ opacity: got ? 1 : .45, borderColor: got ? 'var(--gold)' : 'var(--line)' }}>
+                <span style={{ fontSize: '1.5rem', filter: got ? 'none' : 'grayscale(1)' }}>{a.icon}</span>
+                <div className="min-w-0">
+                  <p className="text-white font-black text-xs uppercase tracking-wide leading-tight">{a.name}</p>
+                  <p className="muted-text text-[11px] leading-snug mt-0.5">{a.desc}</p>
+                  {got && <p className="text-[10px] mt-1" style={{ color: 'var(--gold)' }}>Won {badges[a.id]}</p>}
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
-      <ActionButton onClick={() => setScreen('menu')} variant="dark" icon={ArrowLeftIcon}>BACK TO MENU</ActionButton>
+    );
+  };
+
+  const renderSettings = () => (
+    <div className="screen">
+      <BackButton onClick={() => { play('click'); setScreen('menu'); }} />
+      <div className="no-shrink screen-pad-top" />
+      <ScreenTitle icon={SettingsIcon}>Settings</ScreenTitle>
+
+      <div className="flex-1 min-h-0 scroll-y pr-1 space-y-3">
+        <div className="card p-4">
+          <p className="accent-text font-bold uppercase tracking-widest text-xs mb-3 flex items-center gap-2">
+            <PaletteIcon size={16} /> Kit / Theme
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            {THEMES.map(t => {
+              const active = (settings.theme || 'home') === t.id;
+              return (
+                <button key={t.id}
+                        onClick={() => { setSettings(s => ({ ...s, theme: t.id })); play('click'); }}
+                        className="p-3 rounded-xl border text-left transition-all"
+                        style={{
+                          borderColor: active ? t.swatch[0] : 'var(--line)',
+                          background: active ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.4)',
+                          boxShadow: active ? `0 0 16px ${t.swatch[0]}55` : 'none',
+                        }}>
+                  <span className="flex items-center gap-2">
+                    <span className="w-4 h-4 rounded-full" style={{ background: t.swatch[0] }} />
+                    <span className="w-3 h-3 rounded-full" style={{ background: t.swatch[1] }} />
+                    {active && <CheckIcon size={14} className="ml-auto text-white" />}
+                  </span>
+                  <span className="block text-white font-bold text-xs mt-2 leading-tight">{t.name}</span>
+                  <span className="block muted-text text-[10px]">{t.hint}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <Toggle on={settings.timer} icon={ClockIcon} label="Question timer"
+                  onClick={() => { setSettings(s => ({ ...s, timer: !s.timer })); play('click'); }} />
+          <Toggle on={settings.sound} icon={settings.sound ? Volume2Icon : VolumeXIcon} label="Sound effects"
+                  onClick={() => {
+                    unlock();
+                    const next = !settings.sound;
+                    soundRef.current = next;
+                    setSettings(s => ({ ...s, sound: next }));
+                    if (next) play('click');
+                  }} />
+          <Toggle on={settings.haptics} icon={ZapIcon} label="Vibration"
+                  onClick={() => { const next = !settings.haptics; setSettings(s => ({ ...s, haptics: next })); if (next) { try { navigator.vibrate && navigator.vibrate(30); } catch (e) {} } play('click'); }} />
+          <Toggle on={settings.motion !== false} icon={FlameIcon} label="Animations"
+                  onClick={() => { setSettings(s => ({ ...s, motion: s.motion === false })); play('click'); }} />
+        </div>
+
+        <div className="card p-4">
+          <p className="accent-text font-bold uppercase tracking-widest text-xs mb-2">Career</p>
+          <div className="flex justify-between items-center">
+            <StatBlock value={stats.plays || 0} label="Games" />
+            <StatBlock value={stats.correct || 0} label="Correct" />
+            <StatBlock value={Object.keys(stats.cats || {}).length} label="Categories" />
+            <StatBlock value={Object.keys(stats.badges || {}).length} label="Trophies" />
+          </div>
+          <button
+            onClick={() => {
+              if (!window.confirm('Reset every score, stat and trophy on this device?')) return;
+              setStats({ plays: 0, correct: 0, answered: 0, best: {}, cats: {}, badges: {} });
+              setDaily({ date: '', score: 0, correct: 0, count: 0 });
+              setBoards(DEFAULT_BOARDS);
+              save(RECENT_KEY, []);
+              play('click');
+            }}
+            className="btn btn-ghost btn-sm w-full mt-3">
+            Reset all progress
+          </button>
+        </div>
+
+        <div className="card p-4">
+          <p className="accent-text font-bold uppercase tracking-widest text-xs mb-2 flex items-center gap-2">
+            <HelpIcon size={16} /> Shortcuts
+          </p>
+          <ul className="muted-text text-xs space-y-1">
+            <li><span className="text-white font-bold">1–4</span> pick an answer · <span className="text-white font-bold">T</span> true</li>
+            <li><span className="text-white font-bold">Enter</span> next question · <span className="text-white font-bold">Esc</span> quit</li>
+            <li><span className="text-white font-bold">F</span> full screen</li>
+          </ul>
+        </div>
+      </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen font-sans selection:bg-red-500 selection:text-white">
-      <SpotlightBackground />
-      <FullscreenButton isFullscreen={isFullscreen} onToggle={() => { toggleFullscreen(); play('click'); }} supported={fsSupported} />
+    <div className="font-sans" style={{ height: '100%' }}>
+      <AppBackground />
+      {screen !== 'quiz' && <FullscreenButton isFullscreen={isFullscreen} onToggle={() => { toggleFullscreen(); play('click'); }} supported={fsSupported} />}
       {screen === 'menu' && renderMenu()}
       {screen === 'setup' && renderSetup()}
       {screen === 'quiz' && renderQuiz()}
       {screen === 'result' && renderResult()}
       {screen === 'leaderboard' && renderLeaderboard()}
+      {screen === 'trophies' && renderTrophies()}
       {screen === 'settings' && renderSettings()}
+      {toast && <Toast badge={toast} />}
     </div>
   );
 }
